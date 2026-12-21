@@ -1,0 +1,1903 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Forecast Hub — інтерактивна панель прогнозів</title>
+<style>
+:root{
+  --bg:#f4f6fa; --panel:#ffffff; --panel2:#eef2f7; --text:#17202b; --muted:#5b6672;
+  --border:#d7dee7; --accent:#2563eb; --accent-text:#ffffff; --danger:#dc2626; --ok:#059669;
+  --star:#d97706; --shadow:0 1px 3px rgba(16,24,40,.08),0 1px 2px rgba(16,24,40,.04);
+  --c-text:#17202b; --c-grid:#e3e9f0; --c-axis:#8a97a5;
+}
+html[data-theme="dark"]{
+  --bg:#10151c; --panel:#18202b; --panel2:#1f2a38; --text:#e6edf5; --muted:#9aa8b8;
+  --border:#2c3a4b; --accent:#5b8def; --accent-text:#0b1220; --danger:#f87171; --ok:#34d399;
+  --star:#fbbf24; --shadow:0 1px 3px rgba(0,0,0,.4);
+  --c-text:#e6edf5; --c-grid:#26313f; --c-axis:#7c8b9c;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:6px 8px;max-width:100%}
+input[type=number]{width:110px}
+textarea{width:100%;min-height:64px;resize:vertical}
+a{color:var(--accent)}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:270px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--border);padding:16px 12px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.sidebar h1{font-size:18px;margin:0 0 4px}
+.sidebar .sub{color:var(--muted);font-size:12px;margin-bottom:12px}
+#search{width:100%;margin-bottom:10px}
+.nav-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 8px 4px}
+.nav a{display:block;padding:7px 10px;border-radius:6px;color:var(--text);text-decoration:none;font-size:14px}
+.nav a:hover{background:var(--panel2)}
+.nav a.active{background:var(--accent);color:var(--accent-text)}
+.nav a .cnt{float:right;opacity:.7;font-size:12px}
+.main{flex:1;min-width:0;padding:20px 24px 60px}
+.topbar{display:none}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);padding:18px;margin-bottom:22px}
+.card h2{margin:0 0 4px;font-size:19px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h3{font-size:15px;margin:18px 0 8px}
+.chip{font-size:11px;background:var(--panel2);color:var(--muted);border:1px solid var(--border);border-radius:20px;padding:2px 10px;font-weight:500}
+.desc{color:var(--muted);margin:4px 0}
+.area{font-size:13px;color:var(--muted)}
+.area b{color:var(--text);font-weight:600}
+.formula{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin:12px 0;font-size:16px;overflow-x:auto}
+.formula sub,.formula sup{font-size:11px}
+.vars{font-size:13px;color:var(--muted);margin:6px 0 0;padding-left:18px}
+.vars li{margin:2px 0}
+.inputs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:12px 0}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+.field .unit{font-size:11px;color:var(--muted);margin-left:4px}
+.field.wide{grid-column:1/-1}
+.btn{border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:6px;padding:6px 12px;margin:2px 4px 2px 0;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.btn.danger{color:var(--danger)}
+.btn.icon{border:none;background:none;padding:4px 6px;font-size:18px;line-height:1}
+.btn.icon.fav{color:var(--star)}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:10px 0}
+.toolbar input[type=text]{width:160px}
+.results{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}
+.results th,.results td{border:1px solid var(--border);padding:6px 10px;text-align:left;vertical-align:top}
+.results th{background:var(--panel2);font-weight:600}
+.results td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.diff{display:block;font-size:12px;color:var(--muted)}
+.note{background:var(--panel2);border-left:3px solid var(--accent);padding:8px 12px;border-radius:0 6px 6px 0;font-size:14px;margin:10px 0}
+.error{background:rgba(220,38,38,.08);border:1px solid var(--danger);color:var(--danger);padding:8px 12px;border-radius:6px;margin:10px 0;font-size:14px;white-space:pre-line}
+.ok-msg{color:var(--ok);font-size:13px;margin:6px 0}
+.chart-wrap{position:relative;margin-top:8px}
+canvas.chart{width:100%;height:320px;display:block;cursor:crosshair}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin:6px 0}
+.legend .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tooltip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow);border-radius:6px;padding:6px 10px;font-size:12px;display:none;z-index:5;max-width:260px}
+.scen-item{border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin:8px 0;background:var(--panel2)}
+.scen-item .name{font-weight:600}
+.muted{color:var(--muted)}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+.kbd{border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:12px;background:var(--panel2)}
+.footer-note{font-size:12px;color:var(--muted);margin-top:30px}
+@media (max-width:900px){
+  .layout{display:block}
+  .sidebar{position:fixed;left:0;top:0;z-index:20;width:270px;transform:translateX(-100%);transition:transform .2s;height:100vh}
+  .sidebar.open{transform:translateX(0);box-shadow:0 0 40px rgba(0,0,0,.35)}
+  .topbar{display:flex;align-items:center;gap:10px;background:var(--panel);border-bottom:1px solid var(--border);padding:10px 14px;position:sticky;top:0;z-index:10}
+  .topbar h1{font-size:16px;margin:0;flex:1}
+  .main{padding:14px 12px 50px}
+  .card{padding:14px}
+  canvas.chart{height:260px}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <h1>Forecast Hub</h1>
+    <div class="sub">Автономна панель прогнозів і аналітики</div>
+    <input id="search" type="search" placeholder="Пошук формул… ( / )" autocomplete="off">
+    <div class="nav" id="nav-main"></div>
+    <div class="nav-label">Особисте</div>
+    <div class="nav" id="nav-personal"></div>
+    <div class="footer-note">Усі дані зберігаються локально у вашому браузері (localStorage). Файл працює офлайн.</div>
+  </aside>
+  <div style="flex:1;min-width:0">
+    <div class="topbar">
+      <button class="btn icon" id="burger" aria-label="Меню">☰</button>
+      <h1>Forecast Hub</h1>
+      <button class="btn icon" id="theme-toggle" aria-label="Змінити тему">🌙</button>
+    </div>
+    <main class="main" id="view"></main>
+  </div>
+</div>
+<script>
+'use strict';
+/* ===================== Утиліти ===================== */
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function fmt(x,d){
+  if(x==null||!isFinite(x))return '—';
+  if(d==null)d=2;
+  var a=Math.abs(x);
+  if(a!==0&&(a>=1e7||a<0.001))return x.toExponential(2);
+  try{return x.toLocaleString('uk-UA',{maximumFractionDigits:d});}catch(e){return String(Math.round(x*100)/100);}
+}
+function fmtTick(x,step){
+  if(x==0)return '0';
+  var a=Math.abs(x);
+  if(a>=1e6||a<0.001)return x.toExponential(1);
+  var d=Math.max(0,Math.min(6,-Math.floor(Math.log10(step||1))+1));
+  return fmt(x,d);
+}
+function parseNum(s){return Number(String(s==null?'':s).trim().replace(/\s/g,'').replace(',','.'));}
+function csvNums(s){
+  var parts=String(s||'').split(/[;,\n\t]+/).map(function(t){return t.trim();}).filter(function(t){return t!=='';});
+  if(!parts.length)throw new Error('Порожній список чисел');
+  return parts.map(function(t){var x=Number(t.replace(',','.'));if(!isFinite(x))throw new Error('Некоректне число: «'+t+'»');return x;});
+}
+function fact(n){var r=1;for(var i=2;i<=n;i++)r*=i;return r;}
+function erf(x){
+  var s=Math.sign(x);x=Math.abs(x);
+  var t=1/(1+0.3275911*x);
+  var y=1-((((1.061405429*t-1.453152027)*t+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);
+  return s*y;
+}
+function normCDF(z){return 0.5*(1+erf(z/Math.SQRT2));}
+function normPDF(x,mean,sd){return Math.exp(-0.5*Math.pow((x-mean)/sd,2))/(sd*Math.sqrt(2*Math.PI));}
+function readInputs(def,raw){
+  var out={},errs=[];
+  def.inputs.forEach(function(inp){
+    var val=raw[inp.k];
+    if(inp.type==='text'){out[inp.k]=val==null?(inp.def||''):String(val);return;}
+    if(inp.type==='select'){out[inp.k]=val==null?inp.def:String(val);return;}
+    var s=val==null?'':String(val).trim().replace(/\s/g,'').replace(',','.');
+    if(s===''){errs.push(inp.label+': поле обов’язкове');return;}
+    var x=Number(s);
+    if(!isFinite(x)){errs.push(inp.label+': має бути числом');return;}
+    if(inp.min!=null&&x<inp.min)errs.push(inp.label+': не менше за '+inp.min);
+    if(inp.max!=null&&x>inp.max)errs.push(inp.label+': не більше за '+inp.max);
+    out[inp.k]=x;
+  });
+  if(errs.length)throw new Error(errs.join('\n'));
+  return out;
+}
+function defaultValues(def){
+  var o={};
+  def.inputs.forEach(function(i){o[i.k]=i.def;});
+  return o;
+}
+function download(filename,content,mime){
+  var blob=new Blob([content],{type:mime||'text/plain;charset=utf-8'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  a.href=url;a.download=filename;
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(url);a.remove();},100);
+}
+function toCSV(rows){
+  var body=rows.map(function(r){
+    return r.map(function(c){
+      c=String(c==null?'':c);
+      return /[;"\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;
+    }).join(';');
+  }).join('\r\n');
+  return '\uFEFF'+body;
+}
+/* ===================== Сховище ===================== */
+var LS_THEME='fh_theme',LS_FAVS='fh_favs',LS_SCEN='fh_scenarios';
+function lsGet(k,fallback){try{var v=localStorage.getItem(k);return v==null?fallback:JSON.parse(v);}catch(e){return fallback;}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+var state={
+  theme:lsGet(LS_THEME,null)||(typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'),
+  favs:lsGet(LS_FAVS,[]),
+  scenarios:lsGet(LS_SCEN,{}),
+  current:{},
+  query:'',
+  charts:[]
+};
+function saveFavs(){lsSet(LS_FAVS,state.favs);}
+function saveScenarios(){lsSet(LS_SCEN,state.scenarios);}
+/* ===================== Категорії та реєстр ===================== */
+var CATS=[
+  {id:'demo',name:'Вікові та демографічні прогнози'},
+  {id:'poll',name:'Політичні прогнози та електоральна аналітика'},
+  {id:'econ',name:'Економічні та фінансові прогнози'},
+  {id:'soc',name:'Соціологічні дослідження та опитування'},
+  {id:'risk',name:'Рейтинги, ймовірності та оцінка ризиків'},
+  {id:'mil',name:'Військова аналітика (класичні моделі дослідження операцій)'}
+];
+var FORMULAS=[];
+function addFormula(def){FORMULAS.push(def);}
+function getFormula(id){for(var i=0;i<FORMULAS.length;i++)if(FORMULAS[i].id===id)return FORMULAS[i];return null;}
+function catName(id){for(var i=0;i<CATS.length;i++)if(CATS[i].id===id)return CATS[i].name;return id;}
+/* ===================== Графіки (clean canvas, HiDPI) ===================== */
+var PALETTE=['#2563eb','#dc2626','#059669','#d97706','#7c3aed','#0891b2','#db2777','#65a30d'];
+function cssVar(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim();}
+function niceTicks(min,max,count){
+  if(!isFinite(min)||!isFinite(max)){min=0;max=1;}
+  if(min===max){min-=1;max+=1;}
+  var span=max-min,step0=span/Math.max(1,count);
+  var mag=Math.pow(10,Math.floor(Math.log10(step0)));
+  var step=mag*10;
+  var cands=[1,2,5,10];
+  for(var i=0;i<cands.length;i++){if(cands[i]*mag>=step0){step=cands[i]*mag;break;}}
+  var lo=Math.floor(min/step)*step,hi=Math.ceil(max/step)*step;
+  var ticks=[];
+  for(var v=lo;v<=hi+step*0.001;v+=step)ticks.push(Math.round(v/step)*step);
+  return {ticks:ticks,min:lo,max:hi,step:step};
+}
+function Chart(canvas){
+  this.canvas=canvas;
+  this.wrap=canvas.parentElement;
+  this.tooltip=document.createElement('div');
+  this.tooltip.className='tooltip';
+  this.wrap.appendChild(this.tooltip);
+  this.spec=null;this.hoverItems=[];
+  var self=this;
+  canvas.addEventListener('mousemove',function(e){self.onMove(e);});
+  canvas.addEventListener('mouseleave',function(){self.tooltip.style.display='none';});
+}
+Chart.prototype.setSpec=function(spec){this.spec=spec;this.draw();};
+Chart.prototype.draw=function(){
+  var spec=this.spec;
+  if(!spec)return;
+  var dpr=window.devicePixelRatio||1;
+  var w=this.canvas.clientWidth||600,h=this.canvas.clientHeight||320;
+  this.canvas.width=Math.round(w*dpr);this.canvas.height=Math.round(h*dpr);
+  var ctx=this.canvas.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  var cText=cssVar('--c-text')||'#333',cGrid=cssVar('--c-grid')||'#ddd',cAxis=cssVar('--c-axis')||'#888';
+  var m={l:64,r:16,t:14,b:46};
+  if(spec.type==='heat')m={l:44,r:14,t:14,b:46};
+  var pw=w-m.l-m.r,ph=h-m.t-m.b;
+  this.hoverItems=[];
+  ctx.font='11px -apple-system,Segoe UI,Arial';
+  ctx.fillStyle=cText;ctx.strokeStyle=cGrid;ctx.lineWidth=1;
+  if(spec.type==='xy')this.drawXY(ctx,spec,m,pw,ph,cText,cGrid,cAxis);
+  else if(spec.type==='bars')this.drawBars(ctx,spec,m,pw,ph,cText,cGrid,cAxis);
+  else if(spec.type==='heat')this.drawHeat(ctx,spec,m,pw,ph,cText,cGrid);
+  this.drawLabels(ctx,spec,m,pw,ph,w,h,cText);
+};
+Chart.prototype.drawLabels=function(ctx,spec,m,pw,ph,w,h,cText){
+  ctx.fillStyle=cText;ctx.textAlign='center';
+  if(spec.xLabel)ctx.fillText(spec.xLabel,m.l+pw/2,h-6);
+  if(spec.yLabel){
+    ctx.save();ctx.translate(14,m.t+ph/2);ctx.rotate(-Math.PI/2);
+    ctx.fillText(spec.yLabel,0,0);ctx.restore();
+  }
+};
+Chart.prototype.drawXY=function(ctx,spec,m,pw,ph,cText,cGrid,cAxis){
+  var xs=[],ys=[],i,j,pts;
+  spec.series.forEach(function(s){s.points.forEach(function(p){xs.push(p[0]);ys.push(p[1]);});});
+  if(!xs.length)return;
+  var xt=niceTicks(Math.min.apply(null,xs),Math.max.apply(null,xs),6);
+  var yt=niceTicks(Math.min.apply(null,ys),Math.max.apply(null,ys),5);
+  var self=this;
+  function X(x){return m.l+(x-xt.min)/(xt.max-xt.min)*pw;}
+  function Y(y){return m.t+ph-(y-yt.min)/(yt.max-yt.min)*ph;}
+  ctx.strokeStyle=cGrid;ctx.fillStyle=cText;ctx.lineWidth=1;
+  yt.ticks.forEach(function(t){
+    var y=Y(t);
+    ctx.beginPath();ctx.moveTo(m.l,y);ctx.lineTo(m.l+pw,y);ctx.stroke();
+    ctx.textAlign='right';ctx.fillText(fmtTick(t,yt.step),m.l-6,y+4);
+  });
+  xt.ticks.forEach(function(t){
+    var x=X(t);
+    ctx.beginPath();ctx.moveTo(x,m.t);ctx.lineTo(x,m.t+ph);ctx.stroke();
+    ctx.textAlign='center';ctx.fillText(fmtTick(t,xt.step),x,m.t+ph+16);
+  });
+  ctx.strokeStyle=cAxis;
+  ctx.beginPath();ctx.moveTo(m.l,m.t);ctx.lineTo(m.l,m.t+ph);ctx.lineTo(m.l+pw,m.t+ph);ctx.stroke();
+  spec.series.forEach(function(s,si){
+    var color=s.color||PALETTE[si%PALETTE.length];
+    pts=s.points;
+    if(s.mode==='points'){
+      ctx.fillStyle=color;
+      pts.forEach(function(p){
+        var x=X(p[0]),y=Y(p[1]);
+        ctx.beginPath();ctx.arc(x,y,3.5,0,Math.PI*2);ctx.fill();
+        self.hoverItems.push({x:x,y:y,label:s.name,xtxt:fmt(p[0]),ytxt:fmt(p[1])});
+      });
+    }else{
+      ctx.strokeStyle=color;ctx.lineWidth=2;
+      if(s.dash)ctx.setLineDash([6,4]);else ctx.setLineDash([]);
+      ctx.beginPath();
+      pts.forEach(function(p,k){var x=X(p[0]),y=Y(p[1]);if(k===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+      ctx.stroke();ctx.setLineDash([]);
+      var step=Math.max(1,Math.floor(pts.length/40));
+      for(var k=0;k<pts.length;k+=step){
+        var x=X(pts[k][0]),y=Y(pts[k][1]);
+        self.hoverItems.push({x:x,y:y,label:s.name,xtxt:fmt(pts[k][0]),ytxt:fmt(pts[k][1])});
+      }
+    }
+  });
+};
+Chart.prototype.drawBars=function(ctx,spec,m,pw,ph,cText,cGrid,cAxis){
+  var labels=spec.labels,groups=spec.groups,ng=groups.length,nl=labels.length;
+  var all=[];groups.forEach(function(g){all=all.concat(g.values);});
+  var yt=niceTicks(Math.min(0,Math.min.apply(null,all)),Math.max(0,Math.max.apply(null,all)),5);
+  var self=this;
+  function Y(y){return m.t+ph-(y-yt.min)/(yt.max-yt.min)*ph;}
+  yt.ticks.forEach(function(t){
+    var y=Y(t);
+    ctx.strokeStyle=cGrid;ctx.beginPath();ctx.moveTo(m.l,y);ctx.lineTo(m.l+pw,y);ctx.stroke();
+    ctx.fillStyle=cText;ctx.textAlign='right';ctx.fillText(fmtTick(t,yt.step),m.l-6,y+4);
+  });
+  ctx.strokeStyle=cAxis;
+  ctx.beginPath();ctx.moveTo(m.l,m.t);ctx.lineTo(m.l,m.t+ph);ctx.lineTo(m.l+pw,m.t+ph);ctx.stroke();
+  var slot=pw/nl,groupW=slot*0.8,barW=groupW/Math.max(1,ng);
+  labels.forEach(function(lb,li){
+    var x0=m.l+li*slot+(slot-groupW)/2;
+    groups.forEach(function(g,gi){
+      var v=g.values[li]||0;
+      var x=x0+gi*barW,y=Y(Math.max(v,0)),hh=Math.abs(Y(v)-Y(0));
+      ctx.fillStyle=PALETTE[gi%PALETTE.length];
+      ctx.fillRect(x,y,Math.max(1,barW-2),Math.max(1,hh));
+      self.hoverItems.push({x:x+barW/2,y:y+hh/2,label:lb+' · '+g.name,xtxt:lb,ytxt:fmt(v)});
+    });
+    ctx.fillStyle=cText;ctx.textAlign='center';
+    var txt=String(lb);
+    if(txt.length>12&&slot<70)txt=txt.slice(0,10)+'…';
+    ctx.fillText(txt,m.l+li*slot+slot/2,m.t+ph+16);
+  });
+};
+Chart.prototype.drawHeat=function(ctx,spec,m,pw,ph,cText,cGrid){
+  var n=spec.n,vals=spec.values,texts=spec.texts;
+  var min=Infinity,max=-Infinity;
+  vals.forEach(function(row){row.forEach(function(v){if(v<min)min=v;if(v>max)max=v;});});
+  if(min===max){min=0;}
+  var cw=pw/n,ch=ph/n,self=this;
+  for(var r=0;r<n;r++)for(var c=0;c<n;c++){
+    var v=vals[r][c];
+    var t=(v-min)/((max-min)||1);
+    var hue=120*(1-t);
+    ctx.fillStyle='hsl('+hue+',65%,'+(28+t*22)+'%)';
+    ctx.fillRect(m.l+c*cw,m.t+r*ch,cw-1,ch-1);
+    var txt=texts&&texts[r]&&texts[r][c]?texts[r][c]:'';
+    if(txt){
+      ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 12px -apple-system,Segoe UI,Arial';
+      ctx.fillText(String(txt),m.l+c*cw+cw/2,m.t+r*ch+ch/2+4);
+      ctx.font='11px -apple-system,Segoe UI,Arial';
+    }
+    (function(rr,cc,vv,tt){
+      self.hoverItems.push({x:m.l+cc*cw+cw/2,y:m.t+rr*ch+ch/2,label:'Клітинка '+tt_label(rr,cc),xtxt:tt_label(rr,cc),ytxt:'R = '+fmt(vv),extra:tt});
+    })(r,c,v,txt);
+  }
+  function tt_label(r,c){return 'вплив '+(n-r)+', ймовірність '+(c+1);}
+  ctx.fillStyle=cText;ctx.textAlign='center';
+  for(var i=0;i<n;i++){
+    ctx.fillText(String(i+1),m.l+i*cw+cw/2,m.t+ph+16);
+    ctx.textAlign='right';ctx.fillText(String(n-i),m.l-6,m.t+i*ch+ch/2+4);ctx.textAlign='center';
+  }
+};
+Chart.prototype.onMove=function(e){
+  if(!this.hoverItems.length){this.tooltip.style.display='none';return;}
+  var rect=this.canvas.getBoundingClientRect();
+  var mx=e.clientX-rect.left,my=e.clientY-rect.top,best=null,bd=1e9;
+  this.hoverItems.forEach(function(it){
+    var d=(it.x-mx)*(it.x-mx)+(it.y-my)*(it.y-my);
+    if(d<bd){bd=d;best=it;}
+  });
+  if(!best||bd>40*40){this.tooltip.style.display='none';return;}
+  var html='<b>'+esc(best.label)+'</b><br>'+esc(best.xtxt)+' → <b>'+esc(best.ytxt)+'</b>';
+  if(best.extra)html+='<br><span class="muted">'+esc(best.extra)+'</span>';
+  this.tooltip.innerHTML=html;
+  this.tooltip.style.display='block';
+  var tw=this.tooltip.offsetWidth,th=this.tooltip.offsetHeight;
+  var x=best.x+14,y=best.y-th-10;
+  if(x+tw>rect.width)x=best.x-tw-14;
+  if(y<0)y=best.y+16;
+  this.tooltip.style.left=x+'px';this.tooltip.style.top=y+'px';
+};
+function legendHTML(spec){
+  if(spec.type==='heat')return '';
+  var items=[];
+  if(spec.type==='bars'){
+    spec.groups.forEach(function(g,i){items.push({name:g.name,color:PALETTE[i%PALETTE.length]});});
+  }else{
+    spec.series.forEach(function(s,i){items.push({name:s.name,color:s.color||PALETTE[i%PALETTE.length]});});
+  }
+  return '<div class="legend">'+items.map(function(it){
+    return '<span><span class="sw" style="background:'+it.color+'"></span>'+esc(it.name)+'</span>';
+  }).join('')+'</div>';
+}
+function mountChart(container,spec){
+  container.innerHTML=legendHTML(spec)+'<div class="chart-wrap"><canvas class="chart"></canvas></div>';
+  var canvas=container.querySelector('canvas');
+  var chart=new Chart(canvas);
+  chart.setSpec(spec);
+  state.charts.push(chart);
+  return chart;
+}
+/* ===================== 1. Демографія ===================== */
+addFormula({
+ id:'demo-exp',cat:'demo',name:'Експоненційне зростання / спад населення',
+ desc:'Прогноз чисельності за постійного відносного темпу зростання та правило подвоєння (скорочення вдвічі).',
+ area:'Демографія, економіка, епідеміологія — оцінка чисельності за сталого темпу.',
+ formula:'N(t) = N<sub>0</sub> · e<sup>r·t</sup> &nbsp;&nbsp;|&nbsp;&nbsp; час подвоєння ≈ 70 / r (%)',
+ vars:'<li><b>N₀</b> — початкова чисельність (осіб)</li><li><b>r</b> — темп зростання, % на рік (від’ємний — спад)</li><li><b>t</b> — горизонт прогнозу, років</li>',
+ inputs:[
+  {k:'N0',label:'Початкова чисельність N₀',unit:'осіб',def:1000000,min:1},
+  {k:'r',label:'Темп r',unit:'% на рік',def:2,min:-50,max:50,step:0.1},
+  {k:'t',label:'Горизонт прогнозу t',unit:'років',def:10,min:0},
+  {k:'T',label:'Горизонт графіка T',unit:'років',def:50,min:1}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw),rr=v.r/100;
+  var Nt=v.N0*Math.exp(rr*v.t);
+  var td=rr>0?Math.LN2/rr:(rr<0?Math.LN2/(-rr):null);
+  var res=[['Населення за '+fmt(v.t,0)+' років',fmt(Nt,0)+' осіб']];
+  if(td!=null)res.push([rr>0?'Час подвоєння':'Час скорочення вдвічі',fmt(td,1)+' років']);
+  else res.push(['Правило подвоєння','не застосовується (r = 0)']);
+  if(v.r!==0)res.push(['За правилом «70»',fmt(70/Math.abs(v.r),1)+' років']);
+  var note=rr>0?'Популяція зростає експоненційно: кожні '+fmt(td,1)+' років чисельність подвоюється.'
+    :rr<0?'Популяція скорочується: чисельність зменшується вдвічі приблизно за '+fmt(td,1)+' років.'
+    :'За нульового темпу чисельність залишається сталою.';
+  var pts=[];for(var i=0;i<=100;i++){var x=v.T*i/100;pts.push([x,v.N0*Math.exp(rr*x)]);}
+  return {results:res,note:note,chart:{type:'xy',xLabel:'Час, років',yLabel:'Населення, осіб',
+    series:[{name:'N(t)',points:pts}]}};
+ }
+});
+addFormula({
+ id:'demo-logistic',cat:'demo',name:'Логістична модель зростання',
+ desc:'Зростання з обмеженням місткості середовища K: спочатку прискорення, потім сповільнення.',
+ area:'Екологія, демографія, маркетинг — насичення ринку чи середовища.',
+ formula:'N(t) = K / (1 + ((K − N<sub>0</sub>) / N<sub>0</sub>) · e<sup>−r·t</sup>)',
+ vars:'<li><b>N₀</b> — початкова чисельність</li><li><b>r</b> — внутрішній темп зростання (частка/рік)</li><li><b>K</b> — місткість середовища</li>',
+ inputs:[
+  {k:'N0',label:'Початкова чисельність N₀',unit:'осіб',def:1000,min:0.0001},
+  {k:'r',label:'Темп r',unit:'частка/рік',def:0.3,min:0.001,max:5,step:0.05},
+  {k:'K',label:'Місткість K',unit:'осіб',def:10000,min:1},
+  {k:'t',label:'Прогноз на t',unit:'років',def:10,min:0},
+  {k:'T',label:'Горизонт графіка T',unit:'років',def:50,min:1}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  if(v.N0>=v.K)throw new Error('N₀ має бути меншим за місткість K');
+  function N(t){return v.K/(1+((v.K-v.N0)/v.N0)*Math.exp(-v.r*t));}
+  var t50=Math.log((v.K-v.N0)/v.N0)/v.r;
+  var t90=v.N0>=0.9*v.K?0:Math.log(((v.K-v.N0)/v.N0)/(1/9))/v.r;
+  var res=[['N('+fmt(v.t,0)+' років)',fmt(N(v.t),0)+' осіб'],
+   ['Час досягнення K/2',fmt(Math.max(0,t50),1)+' років'],
+   ['Час досягнення 0,9·K',fmt(Math.max(0,t90),1)+' років']];
+  var pts=[];for(var i=0;i<=100;i++){var x=v.T*i/100;pts.push([x,N(x)]);}
+  return {results:res,note:'Модель передбачає сповільнення зростання при наближенні до межі K = '+fmt(v.K,0)+'.',
+   chart:{type:'xy',xLabel:'Час, років',yLabel:'N(t), осіб',series:[
+    {name:'Логістична крива',points:pts},
+    {name:'Місткість K',points:[[0,v.K],[v.T,v.K]],dash:true}]}};
+ }
+});
+addFormula({
+ id:'demo-balance',cat:'demo',name:'Природний приріст і сальдо міграції',
+ desc:'Проєкція чисельності: народжуваність − смертність + (імміграція − еміграція) щороку.',
+ area:'Демографічне планування, державна статистика, соціальна інфраструктура.',
+ formula:'ΔP = (B − D) + (I − E) &nbsp;&nbsp;|&nbsp;&nbsp; P(y) = P<sub>0</sub> + y · ΔP',
+ vars:'<li><b>B, D</b> — народжуваність і смертність (осіб/рік)</li><li><b>I, E</b> — імміграція і еміграція (осіб/рік)</li>',
+ inputs:[
+  {k:'P0',label:'Початкова чисельність P₀',unit:'осіб',def:1000000,min:1},
+  {k:'B',label:'Народжуваність B',unit:'осіб/рік',def:12000,min:0},
+  {k:'D',label:'Смертність D',unit:'осіб/рік',def:14000,min:0},
+  {k:'I',label:'Імміграція I',unit:'осіб/рік',def:3000,min:0},
+  {k:'E',label:'Еміграція E',unit:'осіб/рік',def:5000,min:0},
+  {k:'years',label:'Горизонт прогнозу',unit:'років',def:10,min:1}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var natural=v.B-v.D,mig=v.I-v.E,net=natural+mig;
+  var Pf=v.P0+net*v.years;
+  var res=[['Природний приріст за рік',fmt(natural,0)+' осіб'],
+   ['Сальдо міграції за рік',fmt(mig,0)+' осіб'],
+   ['Загальний приріст за рік',fmt(net,0)+' осіб'],
+   ['Чисельність за '+fmt(v.years,0)+' років',fmt(Pf,0)+' осіб']];
+  if(Pf<0)throw new Error('За цих параметрів чисельність стає від’ємною — перевірте вхідні дані (модель лінійна).');
+  var pts=[];for(var y=0;y<=v.years;y++)pts.push([y,v.P0+net*y]);
+  return {results:res,note:net>=0?'За збереження поточних тенденцій чисельність зростатиме на '+fmt(net,0)+' осіб щороку.'
+    :'Чисельність скорочуватиметься на '+fmt(-net,0)+' осіб щороку (лінійна модель).',
+   chart:{type:'xy',xLabel:'Роки',yLabel:'Чисельність, осіб',series:[{name:'P(y)',points:pts}]}};
+ }
+});
+addFormula({
+ id:'demo-dependency',cat:'demo',name:'Коефіцієнт демографічного навантаження',
+ desc:'Навантаження на працездатне населення (15–64) з боку дітей та людей похилого віку.',
+ area:'Соціальна політика, пенсійна система, планування витрат на освіту й охорону здоров’я.',
+ formula:'Навантаження = (P<sub>залежні</sub> / P<sub>15–64</sub>) · 1000 (проміле)',
+ vars:'<li>Працездатний вік прийнято 15–64 роки</li><li>Результат — скільки залежних осіб припадає на 1000 працездатних</li>',
+ inputs:[
+  {k:'p0',label:'Населення 0–14',unit:'осіб',def:3500000,min:0},
+  {k:'p1',label:'Населення 15–64',unit:'осіб',def:17000000,min:1},
+  {k:'p2',label:'Населення 65+',unit:'осіб',def:3000000,min:0}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var youth=v.p0/v.p1*1000,old=v.p2/v.p1*1000,total=(v.p0+v.p2)/v.p1*100;
+  var res=[['Навантаження молоддю (0–14)',fmt(youth,1)+' на 1000 працездатних'],
+   ['Навантаження літніми (65+)',fmt(old,1)+' на 1000 працездатних'],
+   ['Сумарне навантаження',fmt(total,1)+'% від працездатного населення']];
+  return {results:res,note:'На 100 працездатних осіб припадає приблизно '+fmt((v.p0+v.p2)/v.p1*100,1)+' залежних.'+
+   (old>youth?' Переважає навантаження літніми — ознака старіння населення.':' Переважає дитяче навантаження.'),
+   chart:{type:'bars',xLabel:'Вікова група',yLabel:'Осіб',labels:['0–14','15–64','65+'],
+    groups:[{name:'Чисельність',values:[v.p0,v.p1,v.p2]}]}};
+ }
+});
+addFormula({
+ id:'demo-cohort',cat:'demo',name:'Когортний прогноз переходу вікових груп',
+ desc:'Поетапний зсув когорт: початкова когорта зменшується з коефіцієнтом виживання, щоперіоду додається нове покоління.',
+ area:'Демографія, військовий облік, планування контингентів — прогноз за поколіннями.',
+ formula:'C(k) = C<sub>0</sub> · s<sup>k</sup> &nbsp;&nbsp;|&nbsp;&nbsp; P(k) = C(k) + Σ B·s<sup>k−j</sup>',
+ vars:'<li><b>s</b> — коефіцієнт виживання за період (частка)</li><li><b>B</b> — нове покоління, що входить щоперіоду</li><li><b>k</b> — номер періоду</li>',
+ inputs:[
+  {k:'C0',label:'Початкова когорта C₀',unit:'осіб',def:100000,min:1},
+  {k:'B',label:'Нове покоління за період B',unit:'осіб',def:95000,min:0},
+  {k:'s',label:'Виживання s',unit:'% за період',def:90,min:0.01,max:100},
+  {k:'n',label:'Кількість періодів n',unit:'періодів',def:5,min:1,max:60}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw),s=v.s/100;
+  function original(k){return v.C0*Math.pow(s,k);}
+  function total(k){var sum=original(k);for(var j=1;j<=k;j++)sum+=v.B*Math.pow(s,k-j);return sum;}
+  var res=[['Початкова когорта після '+fmt(v.n,0)+' періодів',fmt(original(v.n),0)+' осіб'],
+   ['Загальна чисельність після '+fmt(v.n,0)+' періодів',fmt(total(v.n),0)+' осіб'],
+   ['Частка вижилих початкової когорти',fmt(Math.pow(s,v.n)*100,1)+'%']];
+  var o=[],t=[];
+  for(var k=0;k<=v.n;k++){o.push([k,original(k)]);t.push([k,total(k)]);}
+  return {results:res,note:'Когорта зсувається у вікових групах, а її чисельність зменшується пропорційно коефіцієнту виживання.',
+   chart:{type:'xy',xLabel:'Період k',yLabel:'Осіб',series:[
+    {name:'Початкова когорта',points:o},{name:'Уся популяція',points:t}]}};
+ }
+});
+addFormula({
+ id:'demo-median',cat:'demo',name:'Медіанний вік і частка цільової групи',
+ desc:'Медіанний вік за інтервальним розподілом та частка цільової вікової групи у прогнозованому році.',
+ area:'Маркетинг, соціологія, планування послуг — цільові вікові аудиторії.',
+ formula:'Медіана = L + ((ΣP/2 − P<sub>попереду</sub>) / P<sub>групи</sub>) · h',
+ vars:'<li>Групи: 0–14, 15–29, 30–44, 45–59, 60–74, 75+ (h = 15 років)</li><li>Прогноз групи: P·(1+g)<sup>років</sup></li>',
+ inputs:[
+  {k:'g0',label:'0–14, осіб',def:2500000,min:0},{k:'g1',label:'15–29, осіб',def:4000000,min:0},
+  {k:'g2',label:'30–44, осіб',def:5000000,min:0},{k:'g3',label:'45–59, осіб',def:4500000,min:0},
+  {k:'g4',label:'60–74, осіб',def:3000000,min:0},{k:'g5',label:'75+, осіб',def:1000000,min:0},
+  {k:'r0',label:'Зростання 0–14',unit:'%/рік',def:-1},{k:'r1',label:'Зростання 15–29',unit:'%/рік',def:0.5},
+  {k:'r2',label:'Зростання 30–44',unit:'%/рік',def:0},{k:'r3',label:'Зростання 45–59',unit:'%/рік',def:-0.5},
+  {k:'r4',label:'Зростання 60–74',unit:'%/рік',def:1},{k:'r5',label:'Зростання 75+',unit:'%/рік',def:3},
+  {k:'years',label:'Років вперед',unit:'років',def:10,min:0},
+  {k:'target',label:'Цільова група',type:'select',def:'2',options:[['0','0–14'],['1','15–29'],['2','30–44'],['3','45–59'],['4','60–74'],['5','75+']]}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var g=[v.g0,v.g1,v.g2,v.g3,v.g4,v.g5],r=[v.r0,v.r1,v.r2,v.r3,v.r4,v.r5];
+  var names=['0–14','15–29','30–44','45–59','60–74','75+'],L=[0,15,30,45,60,75];
+  var proj=g.map(function(x,i){return x*Math.pow(1+r[i]/100,v.years);});
+  function median(arr){
+    var total=arr.reduce(function(a,b){return a+b;},0),half=total/2,cum=0;
+    if(total<=0)throw new Error('Сума чисельностей має бути додатною');
+    for(var i=0;i<6;i++){
+      if(cum+arr[i]>=half)return L[i]+(half-cum)/arr[i]*15;
+      cum+=arr[i];
+    }
+    return 90;
+  }
+  var total=proj.reduce(function(a,b){return a+b;},0);
+  var ti=Number(v.target),share=proj[ti]/total*100;
+  var res=[['Медіанний вік зараз',fmt(median(g),1)+' років'],
+   ['Медіанний вік у прогнозі',fmt(median(proj),1)+' років'],
+   ['Частка групи '+names[ti]+' у прогнозі',fmt(share,1)+'%']];
+  return {results:res,note:'Медіанний вік показує, що половина населення молодша за нього, а половина — старша.',
+   chart:{type:'bars',xLabel:'Вікова група',yLabel:'Осіб',labels:names,groups:[
+    {name:'Зараз',values:g},{name:'Прогноз',values:proj}]}};
+ }
+});
+/* ===================== 2. Політична аналітика ===================== */
+function parseParties(text){
+  var lines=String(text||'').split(/\n/).map(function(l){return l.trim();}).filter(Boolean);
+  if(!lines.length)throw new Error('Додайте хоча б одну партію');
+  return lines.map(function(line){
+    var m=line.match(/^(.*?)[;,\t]\s*([\d\s.,]+)$/);
+    if(!m)throw new Error('Рядок у форматі «Назва; голоси»: «'+line+'»');
+    var votes=Number(m[2].replace(/\s/g,'').replace(',','.'));
+    if(!isFinite(votes)||votes<0)throw new Error('Некоректна кількість голосів: «'+line+'»');
+    return {name:m[1].trim()||('Партія'),votes:votes};
+  });
+}
+function allocateSeats(parties,seats,threshold,method){
+  var total=parties.reduce(function(a,p){return a+p.votes;},0);
+  if(total<=0)throw new Error('Сума голосів має бути додатною');
+  var passed=parties.map(function(p){return p.votes/total*100>=threshold;});
+  if(!passed.some(Boolean))throw new Error('Жодна партія не подолала прохідний бар’єр '+fmt(threshold,1)+'%');
+  var seatsArr=parties.map(function(){return 0;});
+  for(var s=0;s<seats;s++){
+    var best=-1,bestQ=-1;
+    for(var j=0;j<parties.length;j++){
+      if(!passed[j])continue;
+      var divisor=method==='dhondt'?(seatsArr[j]+1):(2*seatsArr[j]+1);
+      var q=parties[j].votes/divisor;
+      if(q>bestQ){bestQ=q;best=j;}
+    }
+    seatsArr[best]++;
+  }
+  return {seats:seatsArr,passed:passed};
+}
+addFormula({
+ id:'poll-mandates',cat:'poll',name:'Розподіл мандатів: Д’Ондт і Сент-Лагю',
+ desc:'Пропорційний розподіл мандатів за найбільшими частками (Д’Ондт) та методом Сент-Лагю з прохідним бар’єром.',
+ area:'Виборчі системи, парламентська аналітика, моделювання коаліцій.',
+ formula:'Д’Ондт: q = v / (k+1) &nbsp;&nbsp;|&nbsp;&nbsp; Сент-Лагю: q = v / (2k+1), k = 0,1,2…',
+ vars:'<li>Щокроку мандат дістається партії з найбільшим q</li><li>Бар’єр застосовується до частки голосів (%)</li><li>Список партій: кожен рядок «Назва; голоси»</li>',
+ inputs:[
+  {k:'seats',label:'Кількість мандатів',def:100,min:1,max:1000},
+  {k:'threshold',label:'Прохідний бар’єр',unit:'%',def:5,min:0,max:100},
+  {k:'method',label:'Метод',type:'select',def:'dhondt',options:[['dhondt','Д’Ондт'],['sainte','Сент-Лагю']]},
+  {k:'parties',label:'Партії (Назва; голоси, кожна з нового рядка)',type:'text',def:'Блок A; 42000\nБлок B; 35000\nБлок C; 15000\nБлок D; 8000'}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var parties=parseParties(v.parties);
+  var method=v.method==='sainte'?'sainte':'dhondt';
+  var other=method==='dhondt'?'sainte':'dhondt';
+  var a=allocateSeats(parties,Math.round(v.seats),v.threshold,method);
+  var b=allocateSeats(parties,Math.round(v.seats),v.threshold,other);
+  var total=parties.reduce(function(s,p){return s+p.votes;},0);
+  var res=parties.map(function(p,i){
+    return [p.name+' ('+fmt(p.votes/total*100,1)+'%)',fmt(a.seats[i],0)+' мандатів'+(a.passed[i]?'':' (не пройшла бар’єр)')];
+  });
+  res.push(['Метод порівняння',other==='dhondt'?'Д’Ондт':'Сент-Лагю']);
+  var note='Обраний метод: '+(method==='dhondt'?'Д’Ондт':'Сент-Лагю')+'. Різниця в мандатах між методами по партіях видно на графіку.';
+  return {results:res,note:note,chart:{type:'bars',xLabel:'Партія',yLabel:'Мандати',
+   labels:parties.map(function(p){return p.name;}),
+   groups:[{name:method==='dhondt'?'Д’Ондт':'Сент-Лагю',values:a.seats},
+           {name:other==='dhondt'?'Д’Ондт':'Сент-Лагю',values:b.seats}]}};
+ }
+});
+addFormula({
+ id:'poll-pedersen',cat:'poll',name:'Індекс електоральної волатильності Педерсена',
+ desc:'Зміна підтримки партій між двома виборами: V = 0,5 · Σ|p(i,t) − p(i,t−1)|.',
+ area:'Електоральна динаміка, порівняння виборчих циклів.',
+ formula:'V = 0,5 · Σ |p<sub>i,t</sub> − p<sub>i,t−1</sub>|',
+ vars:'<li>Введіть частки партій у відсотках через «;»</li><li>Списки мають бути однакової довжини</li><li>V від 0 до 100</li>',
+ inputs:[
+  {k:'prev',label:'Частки на попередніх виборах, %',type:'text',def:'35; 30; 20; 10; 5'},
+  {k:'curr',label:'Частки на поточних виборах, %',type:'text',def:'28; 32; 22; 12; 6'}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var p=csvNums(v.prev),c=csvNums(v.curr);
+  if(p.length!==c.length)throw new Error('Списки часток мають містити однакову кількість партій');
+  if(p.length<2)throw new Error('Потрібно щонайменше дві партії');
+  var V=0.5*p.reduce(function(s,x,i){return s+Math.abs(c[i]-x);},0);
+  var level=V<10?'низька':(V<20?'помірна':'висока');
+  return {results:[['Індекс Педерсена V',fmt(V,2)],['Рівень волатильності',level]],
+   note:'V = '+fmt(V,2)+' означає '+level+' електоральну волатильність: партії '+ (V<10?'здебільшого зберегли підтримку':'значно змінили частки')+'.',
+   chart:{type:'bars',xLabel:'Партія №',yLabel:'Частка, %',
+    labels:p.map(function(x,i){return 'П'+(i+1);}),
+    groups:[{name:'Попередні',values:p},{name:'Поточні',values:c}]}};
+ }
+});
+addFormula({
+ id:'poll-enp',cat:'poll',name:'Ефективна кількість партій (Лааксо–Тааґепера)',
+ desc:'ENP = 1 / Σ(sᵢ²) — зважена за квадратами часток кількість «рівнозначних» партій.',
+ area:'Партійні системи, порівняння парламентів і партійних систем.',
+ formula:'ENP = 1 / Σ sᵢ²,  де sᵢ — частка партії (0…1)',
+ vars:'<li>Частки вводяться у відсотках і нормуються до суми 100%</li>',
+ inputs:[{k:'shares',label:'Частки партій, %',type:'text',def:'40; 25; 20; 10; 5'}],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var p=csvNums(v.shares);
+  var sum=p.reduce(function(a,b){return a+b;},0);
+  if(sum<=0)throw new Error('Сума часток має бути додатною');
+  var s=p.map(function(x){return x/sum;});
+  var enp=1/s.reduce(function(a,x){return a+x*x;},0);
+  var kind=enp<3?'двопартійна чи помірно багатопартійна':(enp<=5?'помірна багатопартійна':'багатопартійна');
+  return {results:[['ENP',fmt(enp,2)],['Тип партійної системи',kind]],
+   note:'ENP = '+fmt(enp,2)+': система '+kind+'. Чим більше ENP, тим менш домінантна найбільша партія.',
+   chart:{type:'bars',xLabel:'Партія №',yLabel:'Частка, %',labels:p.map(function(x,i){return 'П'+(i+1);}),
+    groups:[{name:'Частка',values:p}]}};
+ }
+});
+addFormula({
+ id:'poll-gallagher',cat:'poll',name:'Індекс диспропорційності Ґаллаґера',
+ desc:'LSq = √(0,5 · Σ(vᵢ − sᵢ)²) — невідповідність між часткою голосів v та часткою мандатів s.',
+ area:'Оцінка пропорційності виборчих систем.',
+ formula:'LSq = √( 0,5 · Σ (vᵢ − sᵢ)² )',
+ vars:'<li>vᵢ — частка голосів, %, sᵢ — частка мандатів, %</li><li>Списки однакової довжини</li>',
+ inputs:[
+  {k:'votes',label:'Частка голосів, %',type:'text',def:'40; 30; 20; 10'},
+  {k:'seats',label:'Частка мандатів, %',type:'text',def:'45; 30; 15; 10'}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var votes=csvNums(v.votes),seats=csvNums(v.seats);
+  if(votes.length!==seats.length)throw new Error('Списки мають бути однакової довжини');
+  function norm(a){var s=a.reduce(function(x,y){return x+y;},0);if(s<=0)throw new Error('Сума не може бути нульовою');return a.map(function(x){return x/s*100;});}
+  votes=norm(votes);seats=norm(seats);
+  var lsq=Math.sqrt(0.5*votes.reduce(function(s,x,i){return s+Math.pow(x-seats[i],2);},0));
+  var level=lsq<5?'низька':(lsq<10?'помірна':'висока');
+  return {results:[['Індекс Ґаллаґера LSq',fmt(lsq,2)],['Диспропорційність',level]],
+   note:'LSq = '+fmt(lsq,2)+' — '+level+' диспропорційність між голосами та мандатами.',
+   chart:{type:'bars',xLabel:'Партія №',yLabel:'%, нормовано',labels:votes.map(function(x,i){return 'П'+(i+1);}),
+    groups:[{name:'Голоси, %',values:votes},{name:'Мандати, %',values:seats}]}};
+ }
+});
+addFormula({
+ id:'poll-forecast',cat:'poll',name:'Прогноз голосування з явкою та невизначеними',
+ desc:'Перерозподіл голосів невизначених за сценарієм та прогноз часток після виборів.',
+ area:'Соціологія перед виборами, сценарне моделювання кампаній.',
+ formula:'Голосиₚ = (Часткаₚ · Голоси_визнач.) + Розподілₚ(Невизначені)',
+ vars:'<li>Сценарії: пропорційно / порівну / усе лідеру</li><li>Частки вказуються серед визначившихся</li>',
+ inputs:[
+  {k:'electorate',label:'Електорат',unit:'осіб',def:2000000,min:1},
+  {k:'turnout',label:'Явка',unit:'%',def:65,min:0.01,max:100},
+  {k:'undecided',label:'Невизначені серед тих, хто прийшов',unit:'%',def:10,min:0,max:99},
+  {k:'shares',label:'Частки серед визначених, %',type:'text',def:'40; 30; 20; 10'},
+  {k:'scenario',label:'Сценарій перерозподілу',type:'select',def:'prop',options:[['prop','Пропорційно часткам'],['equal','Порівну між усіма'],['leader','Усі голоси лідеру']]}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var shares=csvNums(v.shares),n=shares.length;
+  var sum=shares.reduce(function(a,b){return a+b;},0);
+  if(sum<=0)throw new Error('Сума часток має бути додатною');
+  shares=shares.map(function(x){return x/sum;});
+  var totalVotes=v.electorate*v.turnout/100;
+  var undecidedVotes=totalVotes*v.undecided/100;
+  var decided=totalVotes-undecidedVotes;
+  var leader=shares.indexOf(Math.max.apply(null,shares));
+  var finalVotes=shares.map(function(s,i){
+    var add=undecidedVotes*(v.scenario==='prop'?s:(v.scenario==='equal'?1/n:(i===leader?1:0)));
+    return s*decided+add;
+  });
+  var res=finalVotes.map(function(fv,i){
+    return ['Партія '+(i+1),fmt(fv/totalVotes*100,1)+'% · '+fmt(fv,0)+' голосів'];
+  });
+  res.push(['Разом голосів',fmt(totalVotes,0)]);
+  var leaderFinal=finalVotes.indexOf(Math.max.apply(null,finalVotes));
+  return {results:res,note:'За сценарієм «'+def.inputs[4].options.filter(function(o){return o[0]===v.scenario;})[0][1]+
+   '» лідером є партія '+(leaderFinal+1)+' із '+fmt(finalVotes[leaderFinal]/totalVotes*100,1)+'%.',
+   chart:{type:'bars',xLabel:'Партія №',yLabel:'Прогноз, % від голосів',
+    labels:shares.map(function(x,i){return 'П'+(i+1);}),
+    groups:[{name:'До перерозподілу, %',values:shares.map(function(s){return s*100;})},
+            {name:'Прогноз, %',values:finalVotes.map(function(fv){return fv/totalVotes*100;})}]}};
+ }
+});
+addFormula({
+ id:'poll-winprob',cat:'poll',name:'Ймовірність перемоги за маржею та похибкою',
+ desc:'Нормальна апроксимація: імовірність, що справжній відрив лідера додатний.',
+ area:'Соціологія, спортивна аналітика, порівняння кандидатів.',
+ formula:'z = маржа / SE &nbsp;&nbsp;|&nbsp;&nbsp; P(перемоги) = Φ(z)',
+ vars:'<li>маржа — відрив лідера, процентні пункти</li><li>SE — стандартна похибка вимірювання відриву</li>',
+ inputs:[
+  {k:'margin',label:'Відрив лідера (маржа)',unit:'п.п.',def:5,step:0.5},
+  {k:'se',label:'Стандартна похибка SE',unit:'п.п.',def:2,min:0.001,step:0.1}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var z=v.margin/v.se,p=normCDF(z);
+  var lo=v.margin-1.96*v.se,hi=v.margin+1.96*v.se;
+  var res=[['z-статистика',fmt(z,2)],['Ймовірність перемоги лідера',fmt(p*100,1)+'%'],
+   ['95% інтервал для відриву','['+fmt(lo,2)+'; '+fmt(hi,2)+'] п.п.']];
+  var pts=[],lo_x=v.margin-4*v.se,hi_x=v.margin+4*v.se;
+  for(var i=0;i<=100;i++){var x=lo_x+(hi_x-lo_x)*i/100;pts.push([x,normPDF(x,v.margin,v.se)]);}
+  var ymax=normPDF(v.margin,v.margin,v.se);
+  return {results:res,note:p>0.5?'Лідер із ймовірністю '+fmt(p*100,1)+'% випереджає суперника (нормальна модель).'
+    :'Лідер лише з ймовірністю '+fmt(p*100,1)+'% — відрив у межах похибки.',
+   chart:{type:'xy',xLabel:'Справжній відрив, п.п.',yLabel:'Густина ймовірності',series:[
+    {name:'Розподіл відриву',points:pts},
+    {name:'Нульовий відрив',points:[[0,0],[0,ymax]],dash:true,color:'#dc2626'}]}};
+ }
+});
+/* ===================== 3. Економіка і фінанси ===================== */
+addFormula({
+ id:'econ-compound',cat:'econ',name:'Складний відсоток і майбутня вартість',
+ desc:'FV = PV · (1 + r/n)^(n·t) — капіталізація відсотків із графіком тіла вкладу та нарахованих відсотків.',
+ area:'Особисті фінанси, інвестиції, кредити, пенсійні накопичення.',
+ formula:'FV = PV · (1 + r/n)<sup>n·t</sup>',
+ vars:'<li>r — річна ставка, %; n — кількість нарахувань на рік</li><li>Ефективна ставка = (1 + r/n)ⁿ − 1</li>',
+ inputs:[
+  {k:'PV',label:'Початкова сума PV',unit:'грн',def:10000,min:0.01},
+  {k:'r',label:'Річна ставка r',unit:'%',def:8,min:-100,max:1000,step:0.1},
+  {k:'n',label:'Нарахувань на рік n',type:'select',def:'12',options:[['1','щороку (1)'],['2','півроку (2)'],['4','поквартально (4)'],['12','щомісяця (12)'],['365','щодня (365)']]},
+  {k:'t',label:'Строк t',unit:'років',def:10,min:0}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw),n=Number(v.n),ri=v.r/100/n;
+  var FV=v.PV*Math.pow(1+ri,n*v.t);
+  var eff=Math.pow(1+ri,n)-1;
+  var res=[['Майбутня вартість FV',fmt(FV,2)+' грн'],
+   ['Нараховані відсотки',fmt(FV-v.PV,2)+' грн'],
+   ['Ефективна річна ставка',fmt(eff*100,2)+'%']];
+  var total=[],interest=[],principal=[];
+  var T=Math.max(v.t,0.0001);
+  for(var i=0;i<=100;i++){
+    var x=T*i/100,f=v.PV*Math.pow(1+ri,n*x);
+    total.push([x,f]);interest.push([x,f-v.PV]);principal.push([x,v.PV]);
+  }
+  return {results:res,note:'За '+fmt(v.t,0)+' років сума зросте у '+fmt(FV/v.PV,2)+' раза; відсотки становлять '+fmt((FV-v.PV)/FV*100,1)+'% кінцевої суми.',
+   chart:{type:'xy',xLabel:'Час, років',yLabel:'Сума, грн',series:[
+    {name:'Вклад + відсотки',points:total},{name:'Лише відсотки',points:interest},{name:'Тіло вкладу',points:principal,dash:true}]}};
+ }
+});
+addFormula({
+ id:'econ-fisher',cat:'econ',name:'Реальна дохідність Фішера та інфляція',
+ desc:'Реальна ставка (1+i)/(1+π) − 1 та знецінення купівельної спроможності за інфляції.',
+ area:'Інвестиційний аналіз, макроекономіка, захист заощаджень.',
+ formula:'r<sub>реальна</sub> = (1+i)/(1+π) − 1 &nbsp;&nbsp;|&nbsp;&nbsp; Q(t) = S / (1+π)<sup>t</sup>',
+ vars:'<li>i — номінальна дохідність, %; π — інфляція, %</li><li>Q — купівельна спроможність у цінах базового року</li>',
+ inputs:[
+  {k:'i',label:'Номінальна дохідність i',unit:'%',def:12,min:-100,max:1000,step:0.1},
+  {k:'pi',label:'Інфляція π',unit:'%',def:8,min:-100,max:1000,step:0.1},
+  {k:'sum',label:'Початкова сума S',unit:'грн',def:10000,min:0.01},
+  {k:'t',label:'Строк t',unit:'років',def:5,min:0}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  if(v.pi<=-100)throw new Error('Інфляція не може бути −100% або меншою');
+  var real=(1+v.i/100)/(1+v.pi/100)-1;
+  var q=v.sum/Math.pow(1+v.pi/100,v.t);
+  var res=[['Реальна дохідність Фішера',fmt(real*100,2)+'% річних'],
+   ['Купівельна спроможність за '+fmt(v.t,0)+' років',fmt(q,2)+' грн (у цінах сьогодення)'],
+   ['Знецінення купівельної спроможності',fmt((1-1/Math.pow(1+v.pi/100,v.t))*100,1)+'%']];
+  var nom=[],realS=[];var T=Math.max(v.t,0.0001);
+  for(var k=0;k<=100;k++){
+    var x=T*k/100,n=v.sum*Math.pow(1+v.i/100,x);
+    nom.push([x,n]);realS.push([x,n/Math.pow(1+v.pi/100,x)]);
+  }
+  return {results:res,note:real>=0?'Після інфляції дохідність додатна: реальне зростання '+fmt(real*100,2)+'% на рік.'
+    :'Інфляція «з’їдає» номінальний дохід: реальна дохідність від’ємна ('+fmt(real*100,2)+'%).',
+   chart:{type:'xy',xLabel:'Час, років',yLabel:'Сума, грн',series:[
+    {name:'Номінальна сума',points:nom},{name:'Купівельна спроможність',points:realS}]}};
+ }
+});
+addFormula({
+ id:'econ-gdp',cat:'econ',name:'Прогноз ВВП: номінальний, реальний, на душу',
+ desc:'Реальний ВВП зростає темпом g, номінальний — через дефлятор (інфляцію), населення — власним темпом.',
+ area:'Макропрогнозування, бюджетне планування, міжкраїнові порівняння.',
+ formula:'Y<sub>ном</sub>(t) = Y₀·(1+g)<sup>t</sup>·(1+π)<sup>t</sup> &nbsp;&nbsp;|&nbsp;&nbsp; Y/p = Y / P',
+ vars:'<li>ВВП у млрд грн, населення в млн осіб</li><li>ВВП на душу — у грн (для млрд/млн: ×1000)</li>',
+ inputs:[
+  {k:'gdp0',label:'Реальний ВВП Y₀',unit:'млрд грн',def:200,min:0.0001},
+  {k:'g',label:'Реальне зростання g',unit:'%/рік',def:3,step:0.1},
+  {k:'infl',label:'Дефлятор (інфляція) π',unit:'%/рік',def:6,step:0.1},
+  {k:'pop0',label:'Населення P₀',unit:'млн осіб',def:40,min:0.0001},
+  {k:'pg',label:'Зростання населення',unit:'%/рік',def:0.2,step:0.05},
+  {k:'t',label:'Горизонт t',unit:'років',def:10,min:0}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  function realY(t){return v.gdp0*Math.pow(1+v.g/100,t);}
+  function nomY(t){return realY(t)*Math.pow(1+v.infl/100,t);}
+  function pop(t){return v.pop0*Math.pow(1+v.pg/100,t);}
+  var res=[['Реальний ВВП за '+fmt(v.t,0)+' років',fmt(realY(v.t),1)+' млрд грн'],
+   ['Номінальний ВВП за '+fmt(v.t,0)+' років',fmt(nomY(v.t),1)+' млрд грн'],
+   ['Номінальний ВВП на душу',fmt(nomY(v.t)*1000/pop(v.t),0)+' грн'],
+   ['Реальний ВВП на душу',fmt(realY(v.t)*1000/pop(v.t),0)+' грн']];
+  var nom=[],real=[];var T=Math.max(v.t,0.0001);
+  for(var k=0;k<=100;k++){var x=T*k/100;nom.push([x,nomY(x)]);real.push([x,realY(x)]);}
+  return {results:res,note:'Розрив між номінальним і реальним ВВП створює дефлятор: '+fmt(v.infl,1)+'% на рік.',
+   chart:{type:'xy',xLabel:'Час, років',yLabel:'ВВП, млрд грн',series:[
+    {name:'Номінальний ВВП',points:nom},{name:'Реальний ВВП',points:real}]}};
+ }
+});
+addFormula({
+ id:'econ-cagr',cat:'econ',name:'CAGR — середньорічний темп зростання',
+ desc:'Середньорічний сукупний темп зростання та прогноз на заданий горизонт.',
+ area:'Фінансовий аналіз, оцінка інвестицій, бізнес-плани.',
+ formula:'CAGR = (_end_/end<sub>0</sub>)<sup>1/t</sup> − 1',
+ vars:'<li>end₀ — початкове значення, end — кінцеве, t — років</li>',
+ inputs:[
+  {k:'start',label:'Початкове значення',def:100,min:0.0001},
+  {k:'end',label:'Кінцеве значення',def:250,min:0.0001},
+  {k:'years',label:'Кількість років',def:5,min:0.01},
+  {k:'future',label:'Прогноз на років уперед',def:5,min:0}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var cagr=Math.pow(v.end/v.start,1/v.years)-1;
+  var proj=v.end*Math.pow(1+cagr,v.future);
+  var res=[['CAGR',fmt(cagr*100,2)+'% на рік'],
+   ['Сукупний множник зростання',fmt(v.end/v.start,2)+'×'],
+   ['Прогноз через '+fmt(v.future,0)+' років',fmt(proj,2)]];
+  var hist=[],fc=[];
+  for(var k=0;k<=50;k++){var x=v.years*k/50;hist.push([x,v.start*Math.pow(1+cagr,x)]);}
+  for(var k=0;k<=50;k++){var x=v.years+v.future*k/50;fc.push([x,v.end*Math.pow(1+cagr,x-v.years)]);}
+  if(v.future===0)fc=[[v.years,v.end]];
+  return {results:res,note:'Сталий темп '+fmt(cagr*100,2)+'% на рік перетворює '+fmt(v.start,2)+' у '+fmt(v.end,2)+' за '+fmt(v.years,0)+' років.',
+   chart:{type:'xy',xLabel:'Роки',yLabel:'Значення',series:[
+    {name:'Траєкторія зростання',points:hist},
+    {name:'Прогноз CAGR',points:fc,dash:true}]}};
+ }
+});
+addFormula({
+ id:'econ-breakeven',cat:'econ',name:'Точка беззбитковості, ROI та окупність',
+ desc:'Обсяг виробництва, за якого дохід покриває витрати, плюс рентабельність інвестицій і термін окупності.',
+ area:'Фінансове планування бізнесу, інвестиційні проєкти.',
+ formula:'Q* = F / (P − V) &nbsp;&nbsp;|&nbsp;&nbsp; ROI = A / I · 100% &nbsp;&nbsp;|&nbsp;&nbsp; T = I / A',
+ vars:'<li>F — постійні витрати; P — ціна; V — змінні витрати на одиницю</li><li>A — річний чистий прибуток; I — інвестиції</li>',
+ inputs:[
+  {k:'F',label:'Постійні витрати F',unit:'грн',def:50000,min:0},
+  {k:'P',label:'Ціна за одиницю P',unit:'грн',def:500,min:0.0001},
+  {k:'V',label:'Змінні витрати V',unit:'грн/од.',def:300,min:0},
+  {k:'I',label:'Інвестиції I',unit:'грн',def:100000,min:0.0001},
+  {k:'A',label:'Річний чистий прибуток A',unit:'грн',def:40000}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  if(v.P<=v.V)throw new Error('Ціна P має перевищувати змінні витрати V, інакше точки беззбитковості немає');
+  var Q=v.F/(v.P-v.V),money=Q*v.P;
+  var roi=v.A/v.I*100,payback=v.A>0?v.I/v.A:null;
+  var res=[['Точка беззбитковості',fmt(Q,0)+' од. ('+fmt(money,0)+' грн доходу)'],
+   ['ROI (річний)',fmt(roi,1)+'%'],
+   ['Простий термін окупності',payback==null?'неокупний (прибуток ≤ 0)':fmt(payback,2)+' років']];
+  var rev=[],cost=[];var maxQ=Math.max(Q*2,1);
+  for(var k=0;k<=100;k++){var q=maxQ*k/100;rev.push([q,v.P*q]);cost.push([q,v.F+v.V*q]);}
+  return {results:res,note:'До '+fmt(Q,0)+' одиниць проєкт збитковий, після — прибутковий. Перетин графіків — точка беззбитковості.',
+   chart:{type:'xy',xLabel:'Одиниць продукції q',yLabel:'Грн',series:[
+    {name:'Дохід P·q',points:rev},{name:'Витрати F + V·q',points:cost},
+    {name:'Точка беззбитковості',points:[[Q,0],[Q,v.P*maxQ]],dash:true,color:'#dc2626'}]}};
+ }
+});
+/* ===================== 4. Соціологія ===================== */
+function zFor(conf){return conf==='90'?1.645:(conf==='99'?2.576:1.96);}
+addFormula({
+ id:'soc-sample',cat:'soc',name:'Необхідний обсяг вибірки (з поправкою FPC)',
+ desc:'Розрахунок n для заданої похибки з поправкою на кінцеву генеральну сукупність.',
+ area:'Соціологічні опитування, маркетингові дослідження, аудит.',
+ formula:'n₀ = z²·p(1−p)/e² &nbsp;&nbsp;|&nbsp;&nbsp; n = n₀ / (1 + (n₀−1)/N)',
+ vars:'<li>z — коефіцієнт довіри (90% → 1,645; 95% → 1,96; 99% → 2,576)</li><li>p — очікувана частка, e — похибка</li>',
+ inputs:[
+  {k:'N',label:'Генеральна сукупність N',unit:'осіб',def:5000,min:1},
+  {k:'conf',label:'Рівень довіри',type:'select',def:'95',options:[['90','90%'],['95','95%'],['99','99%']]},
+  {k:'e',label:'Гранична похибка e',unit:'%',def:5,min:0.01,max:100,step:0.5},
+  {k:'p',label:'Очікувана частка p',unit:'%',def:50,min:0.01,max:99.99}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw),z=zFor(v.conf),p=v.p/100,e=v.e/100;
+  var n0=z*z*p*(1-p)/(e*e);
+  var n=n0/(1+(n0-1)/v.N);
+  var res=[['n₀ (без поправки FPC)',fmt(Math.ceil(n0),0)],
+   ['n з поправкою на N',fmt(Math.ceil(n),0)+' осіб']];
+  var pts=[];
+  for(var k=1;k<=100;k++){var ee=0.01+0.09*k/100,ee0=z*z*p*(1-p)/(ee*ee);pts.push([ee*100,ee0/(1+(ee0-1)/v.N)]);}
+  return {results:res,note:'Для похибки ±'+fmt(v.e,1)+'% при довірі '+v.conf+'% потрібно опитати приблизно '+fmt(Math.ceil(n),0)+' осіб.',
+   chart:{type:'xy',xLabel:'Похибка e, %',yLabel:'Обсяг вибірки n',series:[{name:'n(e) при N='+fmt(v.N,0),points:pts}]}};
+ }
+});
+addFormula({
+ id:'soc-moe',cat:'soc',name:'Гранична похибка опитування (Margin of Error)',
+ desc:'MoE = z·√(p(1−p)/n) для рівнів довіри 90%, 95%, 99% (за потреби з поправкою FPC).',
+ area:'Інтерпретація результатів соцопитувань і рейтингів.',
+ formula:'MoE = z · √( p(1−p) / n ) · √( (N−n)/(N−1) )',
+ vars:'<li>N = 0 означає нескінченну сукупність (FPC не застосовується)</li>',
+ inputs:[
+  {k:'n',label:'Обсяг вибірки n',unit:'осіб',def:1000,min:1},
+  {k:'p',label:'Частка p',unit:'%',def:50,min:0.01,max:99.99},
+  {k:'conf',label:'Рівень довіри',type:'select',def:'95',options:[['90','90%'],['95','95%'],['99','99%']]},
+  {k:'N',label:'Генеральна сукупність N (0 = без FPC)',unit:'осіб',def:0,min:0}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw),z=zFor(v.conf),p=v.p/100;
+  var fpc=v.N>0?Math.sqrt(Math.max(0,(v.N-v.n)/(v.N-1))):1;
+  if(v.N>0&&v.n>v.N)throw new Error('Вибірка n не може перевищувати сукупність N');
+  var moe=z*Math.sqrt(p*(1-p)/v.n)*fpc*100;
+  var res=[['Гранична похибка MoE',fmt(moe,2)+' п.п.'],
+   ['Довірчий інтервал для частки','['+fmt(Math.max(0,v.p-moe),1)+'; '+fmt(Math.min(100,v.p+moe),1)+']%']];
+  var pts=[];
+  for(var k=1;k<=100;k++){var nn=10+(5000-10)*k/100;pts.push([nn,z*Math.sqrt(p*(1-p)/nn)*100]);}
+  return {results:res,note:'Результат '+fmt(v.p,1)+'% ± '+fmt(moe,2)+' п.п. при довірі '+v.conf+'%.',
+   chart:{type:'xy',xLabel:'Обсяг вибірки n',yLabel:'MoE, п.п.',series:[{name:'MoE(n)',points:pts}]}};
+ }
+});
+addFormula({
+ id:'soc-wilson',cat:'soc',name:'Довірчий інтервал для частки: Вальд і Вільсон',
+ desc:'Порівняння простого інтервалу Вальда та точнішого інтервалу Вільсона для частки успіхів.',
+ area:'Медична статистика, A/B-тести, оцінка часток у вибірках.',
+ formula:'Вільсон: (p + z²/2n ± z·√(p(1−p)/n + z²/4n²)) / (1 + z²/n)',
+ vars:'<li>x — кількість успіхів із n спостережень</li>',
+ inputs:[
+  {k:'n',label:'Обсяг вибірки n',unit:'осіб',def:1000,min:1},
+  {k:'x',label:'Кількість успіхів x',unit:'осіб',def:520,min:0},
+  {k:'conf',label:'Рівень довіри',type:'select',def:'95',options:[['90','90%'],['95','95%'],['99','99%']]}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw),z=zFor(v.conf);
+  if(v.x>v.n)throw new Error('Кількість успіхів x не може перевищувати n');
+  var p=v.x/v.n;
+  var hw=z*Math.sqrt(p*(1-p)/v.n);
+  var wald=[Math.max(0,p-hw),Math.min(1,p+hw)];
+  var den=1+z*z/v.n;
+  var center=(p+z*z/(2*v.n))/den;
+  var wh=z*Math.sqrt(p*(1-p)/v.n+z*z/(4*v.n*v.n))/den;
+  var wilson=[Math.max(0,center-wh),Math.min(1,center+wh)];
+  var res=[['Спостережена частка p',fmt(p*100,2)+'%'],
+   ['Вальд: інтервал','['+fmt(wald[0]*100,2)+'; '+fmt(wald[1]*100,2)+']%'],
+   ['Вільсон: інтервал','['+fmt(wilson[0]*100,2)+'; '+fmt(wilson[1]*100,2)+']%']];
+  var waldS=[],wilS=[];
+  for(var k=1;k<=100;k++){
+    var nn=10+(5000-10)*k/100;
+    var h1=z*Math.sqrt(p*(1-p)/nn);
+    var d2=1+z*z/nn,c2=(p+z*z/(2*nn))/d2,h2=z*Math.sqrt(p*(1-p)/nn+z*z/(4*nn*nn))/d2;
+    waldS.push([nn,h1*100]);wilS.push([nn,Math.max(h2,Math.abs(c2-p))*100]);
+  }
+  return {results:res,note:'Інтервал Вільсона вужчий і краще поводиться при малих n чи p близьких до 0/1.',
+   chart:{type:'xy',xLabel:'Обсяг вибірки n',yLabel:'Півширина інтервалу, п.п.',series:[
+    {name:'Вальд',points:waldS},{name:'Вільсон',points:wilS}]}};
+ }
+});
+addFormula({
+ id:'soc-sentiment',cat:'soc',name:'Індекс балансу думок і NPS',
+ desc:'Net Sentiment = %позитивних − %негативних; NPS = %промоутерів − %критиків.',
+ area:'CX/маркетинг-аналітика, моніторинг репутації, продуктові метрики.',
+ formula:'Net Sentiment = %pos − %neg &nbsp;&nbsp;|&nbsp;&nbsp; NPS = %promoters − %detractors',
+ vars:'<li>Режим «Настрій»: позитив + нейтрал + негатив = 100%</li><li>Режим NPS: промоутери + пасиви + критики = 100%</li>',
+ inputs:[
+  {k:'mode',label:'Режим',type:'select',def:'sentiment',options:[['sentiment','Баланс настрою'],['nps','NPS'] ]},
+  {k:'pos',label:'Позитивні (або промоутери)',unit:'%',def:50,min:0,max:100},
+  {k:'neg',label:'Негативні (або критики)',unit:'%',def:30,min:0,max:100}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  if(v.pos+v.neg>100)throw new Error('Сума часток не може перевищувати 100%');
+  var mid=100-v.pos-v.neg;
+  var isNps=v.mode==='nps';
+  var score=v.pos-v.neg;
+  var res=isNps?[['NPS',fmt(score,1)],['Пасиви',fmt(mid,1)+'%']]
+              :[['Net Sentiment',fmt(score,1)+' п.п.'],['Нейтральні',fmt(mid,1)+'%']];
+  res.push(['Інтерпретація',score>20?'дуже добрий баланс':(score>0?'позитивний':(score>-20?'змішаний':'негативний'))]);
+  return {results:res,note:isNps?'NPS = промоутери (− критики) = '+fmt(score,1)+'.'
+    :'Net Sentiment = позитивні − негативні = '+fmt(score,1)+' п.п.',
+   chart:{type:'bars',xLabel:'',yLabel:'%',labels:isNps?['Промоутери','Пасиви','Критики']:['Позитив','Нейтрал','Негатив'],
+    groups:[{name:'Частка, %',values:[v.pos,mid,v.neg]}]}};
+ }
+});
+addFormula({
+ id:'soc-regression',cat:'soc',name:'Кореляція Пірсона і лінійна регресія',
+ desc:'r Пірсона, рівняння регресії a + b·x та графік розсіювання з лінією тренду.',
+ area:'Дослідницька аналітика, економетрика, передбачення за змінними.',
+ formula:'r = Σ(x−x̄)(y−ȳ) / √(Σ(x−x̄)²·Σ(y−ȳ)²) &nbsp;&nbsp;|&nbsp;&nbsp; y = a + b·x',
+ vars:'<li>Дані: кожен рядок «x, y» (через кому, крапку з комою або табуляцію)</li>',
+ inputs:[{k:'data',label:'Дані (рядки «x, y»)',type:'text',def:'1, 2\n2, 1.9\n3, 3.1\n4, 4.2\n5, 4.9\n6, 6.3\n7, 6.8'}],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var rows=String(v.data).split(/\n/).map(function(l){return l.trim();}).filter(Boolean).map(function(l){
+    var pr=l.split(/[;,\t]+/).map(function(t){return Number(t.trim().replace(',','.'));});
+    if(pr.length<2||!isFinite(pr[0])||!isFinite(pr[1]))throw new Error('Некоректний рядок даних: «'+l+'»');
+    return [pr[0],pr[1]];
+  });
+  if(rows.length<3)throw new Error('Потрібно щонайменше 3 пари спостережень');
+  var n=rows.length;
+  var mx=rows.reduce(function(s,r){return s+r[0];},0)/n,my=rows.reduce(function(s,r){return s+r[1];},0)/n;
+  var sxy=0,sxx=0,syy=0;
+  rows.forEach(function(r){sxy+=(r[0]-mx)*(r[1]-my);sxx+=(r[0]-mx)*(r[0]-mx);syy+=(r[1]-my)*(r[1]-my);});
+  if(sxx<=0||syy<=0)throw new Error('Дисперсія x або y дорівнює нулю — кореляцію не визначено');
+  var r=sxy/Math.sqrt(sxx*syy),b=sxy/sxx,a=my-b*mx;
+  var strength=Math.abs(r)>0.7?'сильний':(Math.abs(r)>0.4?'помірний':'слабкий');
+  var res=[['Коефіцієнт Пірсона r',fmt(r,3)],['Нахил b',fmt(b,4)],['Вільний член a',fmt(a,4)],
+   ['Коефіцієнт детермінації R²',fmt(r*r,3)],['Сила зв’язку',strength+' ('+(r>=0?'прямий':'обернений')+')']];
+  var pts=rows,line=[];
+  var minx=Math.min.apply(null,rows.map(function(r){return r[0];})),maxx=Math.max.apply(null,rows.map(function(r){return r[0];}));
+  line.push([minx,a+b*minx]);line.push([maxx,a+b*maxx]);
+  return {results:res,note:'r = '+fmt(r,3)+' — '+strength+' '+(r>=0?'прямий':'обернений')+' зв’язок; модель y = '+fmt(a,3)+' + '+fmt(b,3)+'·x.',
+   chart:{type:'xy',xLabel:'x',yLabel:'y',series:[
+    {name:'Спостереження',points:pts,mode:'points'},
+    {name:'Тренд y = a + b·x',points:line}]}};
+ }
+});
+addFormula({
+ id:'soc-poststrata',cat:'soc',name:'Постстратифікаційне зважування вибірки',
+ desc:'Корекція перекосу вибірки до часток у популяції: зважене середнє та ефект дизайну.',
+ area:'Національні опитування, корекція непропорційних вибірок.',
+ formula:'wᵢ = pᵢ / sᵢ &nbsp;&nbsp;|&nbsp;&nbsp; Mean<sub>зв</sub> = Σ pᵢ·mᵢ',
+ vars:'<li>sᵢ — частки груп у вибірці, pᵢ — у популяції, mᵢ — середнє значення групи</li><li>Списки однакової довжини</li>',
+ inputs:[
+  {k:'sample',label:'Частки груп у вибірці, %',type:'text',def:'50; 30; 20'},
+  {k:'pop',label:'Частки груп у популяції, %',type:'text',def:'40; 35; 25'},
+  {k:'means',label:'Середнє значення по групах mᵢ',type:'text',def:'100; 200; 300'}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var s=csvNums(v.sample),p=csvNums(v.pop),m=csvNums(v.means);
+  if(!(s.length===p.length&&s.length===m.length))throw new Error('Усі три списки мають бути однакової довжини');
+  function norm(a){var t=a.reduce(function(x,y){return x+y;},0);if(t<=0)throw new Error('Сума часток має бути додатною');return a.map(function(x){return x/t;});}
+  s=norm(s);p=norm(p);
+  var w=s.map(function(x,i){return p[i]/x;});
+  var unweighted=s.reduce(function(sum,x,i){return sum+x*m[i];},0);
+  var weighted=p.reduce(function(sum,x,i){return sum+x*m[i];},0);
+  var maxW=Math.max.apply(null,w);
+  var deff=s.length*w.reduce(function(sum,x){return sum+x*x;},0)/Math.pow(w.reduce(function(a,b){return a+b;},0),2);
+  var res=[['Середнє без зважування',fmt(unweighted,2)],
+   ['Зважене середнє',fmt(weighted,2)],
+   ['Максимальне зважування w',fmt(maxW,2)],
+   ['Ефект дизайну DEFF ≈',fmt(deff,3)]];
+  return {results:res,note:'Зважування зміщує оцінку з '+fmt(unweighted,2)+' на '+fmt(weighted,2)+' — на стільки вибірка була перекошена.',
+   chart:{type:'bars',xLabel:'Група №',yLabel:'Частка, %',labels:s.map(function(x,i){return 'Г'+(i+1);}),
+    groups:[{name:'Вибірка, %',values:s.map(function(x){return x*100;})},{name:'Популяція, %',values:p.map(function(x){return x*100;})}]}};
+ }
+});
+/* ===================== 5. Рейтинги, ймовірності, ризики ===================== */
+addFormula({
+ id:'risk-elo',cat:'risk',name:'Система Ело: очікування та оновлення рейтингу',
+ desc:'Очікуваний результат матчу та нові рейтинги після події з параметром K.',
+ area:'Шахи, спорт, кіберспорт, рейтинги в іграх.',
+ formula:'E<sub>A</sub> = 1 / (1 + 10<sup>(R<sub>B</sub>−R<sub>A</sub>)/400</sup>) &nbsp;&nbsp;|&nbsp;&nbsp; R′ = R + K·(S − E)',
+ vars:'<li>S — фактичний результат для A: 1 (перемога), 0,5 (нічиї), 0 (поразка)</li><li>K — вага матчу</li>',
+ inputs:[
+  {k:'ra',label:'Рейтинг A',def:1500,min:0},
+  {k:'rb',label:'Рейтинг B',def:1500,min:0},
+  {k:'K',label:'Коефіцієнт K',def:32,min:0.01,max:200},
+  {k:'S',label:'Результат для A',type:'select',def:'1',options:[['1','Перемога A'],['0.5','Нічия'],['0','Поразка A']]}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw),S=Number(v.S);
+  var ea=1/(1+Math.pow(10,(v.rb-v.ra)/400)),eb=1-ea;
+  var nra=v.ra+v.K*(S-ea),nrb=v.rb+v.K*((1-S)-eb);
+  var res=[['Очікування A',fmt(ea*100,1)+'%'],['Очікування B',fmt(eb*100,1)+'%'],
+   ['Новий рейтинг A',fmt(nra,1)+' ('+(nra-v.ra>=0?'+':'')+fmt(nra-v.ra,1)+')'],
+   ['Новий рейтинг B',fmt(nrb,1)+' ('+(nrb-v.rb>=0?'+':'')+fmt(nrb-v.rb,1)+')']];
+  var pts=[],D=v.rb-v.ra;
+  for(var k=0;k<=100;k++){var d=-400+800*k/100;pts.push([d,1/(1+Math.pow(10,d/400))]);}
+  return {results:res,note:'A перемагає з очікуваною ймовірністю '+fmt(ea*100,1)+'%; фактичний результат S = '+S+'.',
+   chart:{type:'xy',xLabel:'R_B − R_A',yLabel:'Очікування A, частка',series:[
+    {name:'E_A(d)',points:pts},
+    {name:'Поточна різниця',points:[[D,0],[D,1]],dash:true,color:'#dc2626'}]}};
+ }
+});
+addFormula({
+ id:'risk-poisson',cat:'risk',name:'Розподіл Пуассона',
+ desc:'P(k) = (λᵏ·e⁻λ)/k! — імовірності подій за середньої інтенсивності λ та кумулятивна P(X ≤ k).',
+ area:'Очереді, страхування, управління запасами, моделювання рідкісних подій.',
+ formula:'P(X=k) = λ<sup>k</sup>·e<sup>−λ</sup> / k!',
+ vars:'<li>λ — середня кількість подій за період (&gt; 0)</li><li>k — цільова кількість подій</li>',
+ inputs:[
+  {k:'lambda',label:'Інтенсивність λ',def:3,min:0.0001,step:0.5},
+  {k:'k',label:'Цільове k',def:2,min:0,step:1}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw),lam=v.lambda,k=Math.floor(v.k);
+  function pmf(x){return Math.pow(lam,x)*Math.exp(-lam)/fact(x);}
+  var pk=pmf(k),cum=0;for(var x=0;x<=k;x++)cum+=pmf(x);
+  var res=[['P(X = '+k+')',fmt(pk*100,2)+'%'],
+   ['P(X ≤ '+k+') (кумулятивна)',fmt(cum*100,2)+'%'],
+   ['P(X > '+k+')',fmt((1-cum)*100,2)+'%']];
+  var kmax=Math.max(k+6,Math.ceil(lam+4*Math.sqrt(lam)+3),10);
+  var labels=[],pmfs=[],cums=[],c=0;
+  for(var i=0;i<=kmax;i++){labels.push(String(i));var p=pmf(i);pmfs.push(p*100);c+=p;cums.push(c*100);}
+  return {results:res,note:'За λ = '+fmt(lam,2)+' імовірність перевищити '+k+' подій становить '+fmt((1-cum)*100,2)+'%.',
+   chart:{type:'bars',xLabel:'k, кількість подій',yLabel:'%, ймовірність',labels:labels,
+    groups:[{name:'P(X = k), %',values:pmfs},{name:'P(X ≤ k), %',values:cums}]}};
+ }
+});
+addFormula({
+ id:'risk-bayes',cat:'risk',name:'Теорема Байєса (тест / сигнал)',
+ desc:'Апостеріорна ймовірність події за базовою ймовірністю, чутливістю та специфічністю тесту.',
+ area:'Медична діагностика, фільтри спаму, система виявлення загроз.',
+ formula:'P(H|+) = Se·P(H) / (Se·P(H) + (1−Sp)·(1−P(H)))',
+ vars:'<li>Se — чутливість (True Positive Rate)</li><li>Sp — специфічність (True Negative Rate)</li>',
+ inputs:[
+  {k:'prev',label:'Базова ймовірність (поширеність)',unit:'%',def:1,min:0.0001,max:100,step:0.1},
+  {k:'se',label:'Чутливість Se',unit:'%',def:99,min:0.01,max:100},
+  {k:'sp',label:'Специфічність Sp',unit:'%',def:95,min:0.01,max:100}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw),pr=v.prev/100,se=v.se/100,sp=v.sp/100;
+  var num=se*pr,den=num+(1-sp)*(1-pr);
+  if(den<=0)throw new Error('Знаменник дорівнює нулю — перевірте параметри');
+  var post=num/den;
+  var res=[['Апостеріорна ймовірність P(H|+)',fmt(post*100,2)+'%'],
+   ['Загальна ймовірність позитивного тесту',fmt(den*100,2)+'%'],
+   ['Вклад хибнопозитивних',fmt((1-sp)*(1-pr)*100,2)+'%']];
+  var pts=[];
+  for(var k=0;k<=100;k++){
+    var p=Math.max(k,0.01)/100,n2=se*p,d2=n2+(1-sp)*(1-p);
+    pts.push([k,d2>0?n2/d2*100:0]);
+  }
+  return {results:res,note:'Навіть за високої чутливості при низькій поширеності більшість позитивних результатів — хибнопозитивні: P(H|+) = '+fmt(post*100,2)+'%.',
+   chart:{type:'xy',xLabel:'Базова ймовірність, %',yLabel:'P(H|+), %',series:[
+    {name:'Апостеріорна ймовірність',points:pts},
+    {name:'Поточна поширеність',points:[[v.prev,0],[v.prev,100]],dash:true,color:'#dc2626'}]}};
+ }
+});
+addFormula({
+ id:'risk-matrix',cat:'risk',name:'Матриця та оцінка ризиків (5×5)',
+ desc:'R = ймовірність × вплив для списку ризиків та теплова карта 5×5.',
+ area:'Управління проєктами, безпека, страхування, планування.',
+ formula:'R = P · I,  де P, I ∈ {1…5}',
+ vars:'<li>Кожен рядок: «Назва ризику; ймовірність 1–5; вплив 1–5»</li><li>У клітинках теплокарти — номери ризиків</li>',
+ inputs:[{k:'risks',label:'Ризики (Назва; ймовірність; вплив)',type:'text',def:'Затримка постачання; 4; 3\nЗміна курсу валют; 3; 5\nВихід ключового фахівця; 2; 4\nКіберінцидент; 2; 5'}],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var lines=String(v.risks).split(/\n/).map(function(l){return l.trim();}).filter(Boolean);
+  if(!lines.length)throw new Error('Додайте хоча б один ризик');
+  var risks=lines.map(function(l,idx){
+    var pr=l.split(';');
+    if(pr.length<3)throw new Error('Рядок «'+l+'»: очікується формат «Назва; ймовірність; вплив»');
+    var p=Number(pr[1].trim()),i=Number(pr[2].trim());
+    if(!isFinite(p)||!isFinite(i)||p<1||p>5||i<1||i>5)throw new Error('Рядок «'+l+'»: ймовірність і вплив мають бути від 1 до 5');
+    return {name:pr[0].trim()||('Ризик '+(idx+1)),p:p,i:i,R:p*i,idx:idx+1};
+  });
+  var vals=[],texts=[];
+  for(var r=0;r<5;r++){vals.push([]);texts.push([]);}
+  risks.forEach(function(risk){
+    var row=5-risk.i,col=risk.p-1;
+    vals[row][col]=risk.p*risk.i;
+    texts[row][col]=texts[row][col]?texts[row][col]+','+risk.idx:String(risk.idx);
+  });
+  for(var r=0;r<5;r++)for(var c=0;c<5;c++){
+    if(vals[r][c]==null)vals[r][c]=(5-r)*(c+1);
+    if(!texts[r][c])texts[r][c]='';
+  }
+  var sorted=risks.slice().sort(function(a,b){return b.R-a.R;});
+  var res=sorted.slice(0,5).map(function(r){return [r.idx+'. '+r.name,'R = '+r.R+' (P='+r.p+', I='+r.i+')'];});
+  res.push(['Високих ризиків (R ≥ 15)',String(risks.filter(function(r){return r.R>=15;}).length)]);
+  return {results:res,note:'Найвищий пріоритет: «'+sorted[0].name+'» (R = '+sorted[0].R+').',
+   chart:{type:'heat',n:5,values:vals,texts:texts,xLabel:'Ймовірність →',yLabel:'Вплив →'}};
+ }
+});
+addFormula({
+ id:'risk-smaema',cat:'risk',name:'Прогноз часового ряду: SMA та EMA',
+ desc:'Просте ковзне середнє та експоненційне згладжування введеного ряду з прогнозом наступного значення.',
+ area:'Фінанси, продажі, моніторинг метрик, короткострокові прогнози.',
+ formula:'SMA: (v<sub>t</sub>+…+v<sub>t−w+1</sub>)/w &nbsp;&nbsp;|&nbsp;&nbsp; EMAₜ = α·vₜ + (1−α)·EMA<sub>t−1</sub>',
+ vars:'<li>Значення ряду через «;», «,» або новий рядок</li><li>α — згладжування EMA (частка)</li>',
+ inputs:[
+  {k:'data',label:'Значення часового ряду',type:'text',def:'10; 12; 11; 13; 15; 14; 16; 18; 17; 19; 21'},
+  {k:'window',label:'Вікно SMA w',def:3,min:1,max:50,step:1},
+  {k:'alpha',label:'Згладжування α (EMA)',unit:'%',def:30,min:1,max:100}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var vals=csvNums(v.data);
+  if(vals.length<2)throw new Error('Потрібно щонайменше 2 значення');
+  var w=Math.min(Math.floor(v.window),vals.length),alpha=v.alpha/100;
+  var sma=[],ema=[],e=vals[0];
+  ema.push(e);
+  for(var i=1;i<vals.length;i++){e=alpha*vals[i]+(1-alpha)*e;ema.push(e);}
+  for(var i=0;i<vals.length;i++){
+    if(i>=w-1){var sum=0;for(var j=i-w+1;j<=i;j++)sum+=vals[j];sma.push([i+1,sum/w]);}
+  }
+  var lastSma=sma.length?sma[sma.length-1][1]:vals[vals.length-1];
+  var res=[['Останнє SMA('+w+')',fmt(lastSma,2)],
+   ['Останнє EMA',fmt(e,2)],
+   ['Прогноз наступного значення (SMA)',fmt(lastSma,2)],
+   ['Прогноз наступного значення (EMA)',fmt(e,2)]];
+  var orig=vals.map(function(x,i){return [i+1,x];});
+  return {results:res,note:'SMA згладжує симетрично, EMA швидше реагує на останні зміни (α = '+fmt(alpha,2)+').',
+   chart:{type:'xy',xLabel:'Точка ряду t',yLabel:'Значення',series:[
+    {name:'Початковий ряд',points:orig},
+    {name:'SMA('+w+')',points:sma},
+    {name:'EMA',points:ema.map(function(x,i){return [i+1,x];})}]}};
+ }
+});
+/* ===================== 6. Військова аналітика (класичні моделі дослідження операцій) ===================== */
+addFormula({
+ id:'mil-lanchester',cat:'mil',name:'Закони Ланчестера (лінійний і квадратичний)',
+ desc:'Класична модель бою Ланчестера: чисельність сторін у часі, визначення переможця, залишку сил і часу до виснаження.',
+ area:'Навчальні моделі дослідження операцій, аналітичні вправи з теорії боротьби.',
+ formula:'Лінійний: dA/dt = −b, dB/dt = −a &nbsp;&nbsp;|&nbsp;&nbsp; Квадратичний: dA/dt = −b·B, dB/dt = −a·A',
+ vars:'<li>a — інтенсивність втрат, що завдає сторона A; b — сторона B</li><li>Лінійний закон: втрати не залежать від чисельності противника</li><li>Квадратичний закон: втрати пропорційні чисельності противника</li><li>Інваріанти: лінійний — a·A − b·B; квадратичний — a·A² − b·B²</li>',
+ inputs:[
+  {k:'law',label:'Закон',type:'select',def:'square',options:[['square','Квадратичний (прицільний вогонь)'],['linear','Лінійний (наосліп)']]},
+  {k:'A0',label:'Початкова чисельність A₀',unit:'осіб',def:1000,min:1},
+  {k:'B0',label:'Початкова чисельність B₀',unit:'осіб',def:1200,min:1},
+  {k:'a',label:'Ефективність a (втрати, що завдає A)',def:0.08,min:0.000001,step:0.001},
+  {k:'b',label:'Ефективність b (втрати, що завдає B)',def:0.06,min:0.000001,step:0.001},
+  {k:'T',label:'Горизонт симуляції T',unit:'років',def:60,min:0.1}
+ ],
+ onFieldChange:function(card,def,k){
+  if(k!=='law')return;
+  var linear=currentValues(def).law==='linear';
+  var na=linear?150:0.08,nb=linear?120:0.06;
+  currentValues(def).a=na;currentValues(def).b=nb;
+  var inpA=card.querySelector('[data-k=a]'),inpB=card.querySelector('[data-k=b]');
+  if(inpA)inpA.value=na;if(inpB)inpB.value=nb;
+ },
+ compute:function(raw,def){
+  var v=readInputs(def,raw),linear=v.law==='linear';
+  if(linear){if(v.a>10000||v.b>10000)throw new Error('Для лінійного закону a і b — особи/рік, надто великі значення');}
+  var A0=v.A0,B0=v.B0,a=v.a,b=v.b;
+  var winner,remaining,inv;
+  if(linear){
+    inv=a*A0-b*B0;
+    if(inv>0){winner='A';remaining=inv/a;}
+    else if(inv<0){winner='B';remaining=-inv/b;}
+    else{winner='нічиїя (одночасне вичерпання)';remaining=0;}
+  }else{
+    inv=a*A0*A0-b*B0*B0;
+    if(inv>0){winner='A';remaining=Math.sqrt(Math.max(0,A0*A0-(b/a)*B0*B0));}
+    else if(inv<0){winner='B';remaining=Math.sqrt(Math.max(0,B0*B0-(a/b)*A0*A0));}
+    else{winner='нічиїя (одночасне вичерпання)';remaining=0;}
+  }
+  var steps=2000,dt=v.T/steps,A=A0,B=B0,tHit=null,seriesA=[[0,A0]],seriesB=[[0,B0]];
+  for(var k=1;k<=steps;k++){
+    if(linear){A-=b*dt;B-=a*dt;}
+    else{var dA=-b*B*dt,dB=-a*A*dt;A+=dA;B+=dB;}
+    if(A<0)A=0;if(B<0)B=0;
+    if(tHit==null&&(A<=0||B<=0))tHit=k*dt;
+    if(k%20===0||k===steps){seriesA.push([k*dt,A]);seriesB.push([k*dt,B]);}
+    if(A<=0||B<=0){seriesA.push([k*dt,A]);seriesB.push([k*dt,B]);break;}
+  }
+  var res=[['Переможець (за інваріантом)',winner],
+   ['Залишок сил переможця',fmt(remaining,1)+' осіб'],
+   ['Час до виснаження однієї зі сторін (симуляція)',tHit==null?'не настає за горизонт T':fmt(tHit,2)+' років'],
+   ['Інваріант',fmt(inv,2)]];
+  return {results:res,note:(linear?'Лінійний':'Квадратичний')+' закон Ланчестера: '+
+   (winner==='нічиїя (одночасне вичерпання)'?'обидві сторони виснажуються одночасно.'
+   :'перемагає сторона '+winner+' із залишком '+fmt(remaining,0)+' осіб.'),
+   chart:{type:'xy',xLabel:'Час, років',yLabel:'Чисельність, осіб',series:[
+    {name:'Сторона A',points:seriesA},{name:'Сторона B',points:seriesB}]}};
+ }
+});
+addFormula({
+ id:'mil-force',cat:'mil',name:'Співвідношення сил і засобів (Force Ratio)',
+ desc:'Порівняння потенціалів двох сторін із якісним множником боєздатності та оборонним коефіцієнтом.',
+ area:'Навчальні моделі дослідження операцій, аналіз паритету сил.',
+ formula:'Потенціал = N · q · d &nbsp;&nbsp;|&nbsp;&nbsp; FR = (N<sub>A</sub>·q<sub>A</sub>·d<sub>A</sub>) / (N<sub>B</sub>·q<sub>B</sub>·d<sub>B</sub>)',
+ vars:'<li>N — чисельність; q — якісний множник боєздатності; d — оборонний коефіцієнт</li><li>FR &gt; 1 — перевага сторони A</li>',
+ inputs:[
+  {k:'NA',label:'Чисельність A',unit:'осіб',def:1000,min:1},
+  {k:'NB',label:'Чисельність B',unit:'осіб',def:1200,min:1},
+  {k:'qA',label:'Якісний множник q (A)',def:1.2,min:0.01,step:0.1},
+  {k:'qB',label:'Якісний множник q (B)',def:1.0,min:0.01,step:0.1},
+  {k:'dA',label:'Оборонний коефіцієнт d (A)',def:1.1,min:0.01,step:0.1},
+  {k:'dB',label:'Оборонний коефіцієнт d (B)',def:1.0,min:0.01,step:0.1}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var PA=v.NA*v.qA*v.dA,PB=v.NB*v.qB*v.dB,fr=PA/PB;
+  var needNB=PA/(v.qB*v.dB);
+  var res=[['Потенціал A',fmt(PA,0)],['Потенціал B',fmt(PB,0)],
+   ['Force Ratio FR',fmt(fr,3)],
+   ['Перевага',fr>1.05?'сторона A':(fr<0.95?'сторона B':'паритет')],
+   ['Чисельність B для паритету',fmt(needNB,0)+' осіб']];
+  return {results:res,note:'FR = '+fmt(fr,3)+': '+(fr>1?'потенціал A переважає B у '+fmt(fr,2)+' раза.'
+    :'потенціал B переважає A у '+fmt(1/fr,2)+' раза.'),
+   chart:{type:'bars',xLabel:'Сторона',yLabel:'Потенціал',labels:['A','B'],
+    groups:[{name:'Потенціал N·q·d',values:[PA,PB]}]}};
+ }
+});
+addFormula({
+ id:'mil-attrition',cat:'mil',name:'Темп втрат (Attrition Rate) і запас міцності',
+ desc:'Прогноз залишку сил за днями та кількість діб до досягнення критичного порогу боєздатності.',
+ area:'Навчальні моделі дослідження операцій, оцінка стійкості угруповань.',
+ formula:'Лінійно: N(t) = N₀·(1 − p·t/100) &nbsp;&nbsp;|&nbsp;&nbsp; Експоненційно: N(t) = N₀·(1 − p/100)ᵗ',
+ vars:'<li>p — втрати за добу, % від початкової чисельності</li><li>Критичний поріг — мінімальна боєздатність, %</li>',
+ inputs:[
+  {k:'model',label:'Модель втрат',type:'select',def:'linear',options:[['linear','Лінійна'],['exp','Експоненційна']]},
+  {k:'N0',label:'Початкова чисельність N₀',unit:'осіб',def:10000,min:1},
+  {k:'p',label:'Втрати за добу p',unit:'% від N₀',def:1.5,min:0.001,max:100,step:0.1},
+  {k:'crit',label:'Критичний поріг боєздатності',unit:'%',def:20,min:0.1,max:99},
+  {k:'days',label:'Горизонт прогнозу',unit:'діб',def:30,min:1}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw),exp=v.model==='exp';
+  function N(t){return exp?v.N0*Math.pow(1-v.p/100,t):Math.max(0,v.N0*(1-v.p*t/100));}
+  var tCrit=exp?Math.log(v.crit/100)/Math.log(1-v.p/100):(100-v.crit)/v.p;
+  var res=[['Днів до критичного порогу ('+fmt(v.crit,0)+'%)',fmt(tCrit,1)+' діб'],
+   ['Залишок за '+fmt(v.days,0)+' діб',fmt(N(v.days),0)+' осіб ('+fmt(N(v.days)/v.N0*100,1)+'%)']];
+  var pts=[],thr=[];var T=Math.max(v.days,tCrit*1.1);
+  for(var k=0;k<=100;k++){var t=T*k/100;pts.push([t,N(t)]);}
+  thr.push([0,v.N0*v.crit/100],[T,v.N0*v.crit/100]);
+  return {results:res,note:'Боєздатність досягне критичного порогу приблизно за '+fmt(tCrit,0)+' діб за обраної моделі втрат.',
+   chart:{type:'xy',xLabel:'Діб',yLabel:'Чисельність, осіб',series:[
+    {name:'N(t)',points:pts},{name:'Критичний поріг',points:thr,dash:true,color:'#dc2626'}]}};
+ }
+});
+addFormula({
+ id:'mil-logistics',cat:'mil',name:'Логістичне забезпечення: витрати, баланс, автономність',
+ desc:'Добова норма витрат × чисельність × діб, баланс постачання та днів автономності запасу.',
+ area:'Навчальні моделі дослідження операцій, тилове планування.',
+ formula:'Потреба = норма · чисельність · діб &nbsp;&nbsp;|&nbsp;&nbsp; Автономність = запас / (витрата − постачання)',
+ vars:'<li>Усі кількості в однакових одиницях постачання (од.)</li>',
+ inputs:[
+  {k:'norm',label:'Добова норма на особу',unit:'од.',def:2,min:0},
+  {k:'personnel',label:'Чисельність',unit:'осіб',def:5000,min:1},
+  {k:'days',label:'Тривалість операції',unit:'діб',def:30,min:1},
+  {k:'stock',label:'Наявний запас',unit:'од.',def:500000,min:0},
+  {k:'resupply',label:'Добове постачання',unit:'од./добу',def:4000,min:0}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var use=v.norm*v.personnel,need=use*v.days;
+  var balance=v.stock+v.resupply*v.days-need;
+  var autonomy=v.resupply>=use?null:v.stock/(use-v.resupply);
+  var res=[['Добова витрата',fmt(use,0)+' од.'],
+   ['Потреба за '+fmt(v.days,0)+' діб',fmt(need,0)+' од.'],
+   ['Баланс постачання за період',fmt(balance,0)+' од.'],
+   ['Днів автономності запасу',autonomy==null?'необмежено (постачання покриває витрату)':fmt(autonomy,1)+' діб']];
+  if(balance<0)res.push(['Дефіцит','так — потрібно додатково '+fmt(-balance,0)+' од.']);
+  var withR=[],without=[],zero=[];
+  for(var k=0;k<=100;k++){
+    var t=v.days*k/100;
+    withR.push([t,v.stock+(v.resupply-use)*t]);
+    without.push([t,v.stock-use*t]);
+    zero.push([t,0]);
+  }
+  return {results:res,note:balance>=0?'Запас разом із постачанням покриває потребу з профіцитом '+fmt(balance,0)+' од.'
+    :'Постачання не покриває потребу: дефіцит '+fmt(-balance,0)+' од. за період.',
+   chart:{type:'xy',xLabel:'Діб',yLabel:'Запас, од.',series:[
+    {name:'Запас із постачанням',points:withR},{name:'Запас без постачання',points:without},
+    {name:'Нульовий рівень',points:zero,dash:true,color:'#dc2626'}]}};
+ }
+});
+addFormula({
+ id:'mil-series',cat:'mil',name:'Імовірність ураження при серії спроб',
+ desc:'P = 1 − (1 − p)ⁿ та обернена задача: скільки спроб потрібно для цільової ймовірності.',
+ area:'Навчальні моделі дослідження операцій, надійність і резервування.',
+ formula:'P = 1 − (1 − p)<sup>n</sup> &nbsp;&nbsp;|&nbsp;&nbsp; n = ln(1 − P<sub>ціль</sub>) / ln(1 − p)',
+ vars:'<li>p — ймовірність ураження за одну спробу (незалежні спроби)</li>',
+ inputs:[
+  {k:'p',label:'Ймовірність за спробу p',unit:'%',def:10,min:0.001,max:100,step:0.5},
+  {k:'n',label:'Кількість спроб n',def:20,min:1,step:1},
+  {k:'target',label:'Цільова ймовірність',unit:'%',def:90,min:0.1,max:99.9}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw),p=v.p/100,target=v.target/100;
+  var P=1-Math.pow(1-p,v.n);
+  var nNeed=Math.ceil(Math.log(1-target)/Math.log(1-p));
+  var res=[['P ураження за '+fmt(v.n,0)+' спроб',fmt(P*100,2)+'%'],
+   ['Спроб для цілі '+fmt(v.target,1)+'%',String(nNeed)],
+   ['Залишок ймовірності промаху',fmt((1-P)*100,4)+'%']];
+  var pts=[],thr=[];var N=Math.max(v.n,nNeed)*1.2;
+  for(var k=0;k<=100;k++){var nn=Math.max(1,N*k/100);pts.push([nn,(1-Math.pow(1-p,nn))*100]);}
+  thr.push([0,v.target],[N,v.target]);
+  return {results:res,note:'Для цільової ймовірності '+fmt(v.target,1)+'% потрібно '+nNeed+' незалежних спроб.',
+   chart:{type:'xy',xLabel:'Кількість спроб n',yLabel:'P ураження, %',series:[
+    {name:'P(n)',points:pts},{name:'Цільовий рівень',points:thr,dash:true,color:'#dc2626'}]}};
+ }
+});
+addFormula({
+ id:'mil-cep',cat:'mil',name:'Оцінка точності за CEP (кругове імовірне відхилення)',
+ desc:'Імовірність потрапляння в коло заданого радіуса за релеївським (двовимірним нормальним) наближенням.',
+ area:'Навчальні моделі дослідження операцій, аналіз точності систем наведення.',
+ formula:'P(R) = 1 − 2<sup>−(R/CEP)²</sup> &nbsp;&nbsp;|&nbsp;&nbsp; σ = CEP / √(2·ln2)',
+ vars:'<li>CEP — радіус кола, у якому влучить 50% боєприпасів</li><li>Модель: центроване двовимірне нормальне відхилення</li>',
+ inputs:[
+  {k:'cep',label:'CEP',unit:'м',def:50,min:0.001},
+  {k:'R',label:'Радіус кола цілі R',unit:'м',def:50,min:0}
+ ],
+ compute:function(raw,def){
+  var v=readInputs(def,raw);
+  var P=1-Math.pow(2,-Math.pow(v.R/v.cep,2));
+  var sigma=v.cep/Math.sqrt(2*Math.LN2);
+  var R90=v.cep*Math.sqrt(-Math.log(0.1)/Math.LN2);
+  var res=[['P потрапляння в коло R',fmt(P*100,2)+'%'],
+   ['Параметр σ розсіювання',fmt(sigma,2)+' м'],
+   ['Радіус для 90% ураження',fmt(R90,1)+' м']];
+  var pts=[];var maxR=v.cep*3;
+  for(var k=0;k<=100;k++){var r=maxR*k/100;pts.push([r,(1-Math.pow(2,-Math.pow(r/v.cep,2)))*100]);}
+  return {results:res,note:'При R = CEP імовірність ураження становить рівно 50% (за визначенням CEP).',
+   chart:{type:'xy',xLabel:'Радіус R, м',yLabel:'P ураження, %',series:[
+    {name:'P(R)',points:pts},
+    {name:'Поточний R',points:[[v.R,0],[v.R,100]],dash:true,color:'#dc2626'}]}};
+ }
+});
+/* ===================== Інтерфейс: навігація, картки, сценарії ===================== */
+function currentValues(def){
+  if(!state.current[def.id])state.current[def.id]=defaultValues(def);
+  return state.current[def.id];
+}
+function inputsHTML(def,values){
+  return def.inputs.map(function(inp){
+    var val=values[inp.k];
+    if(inp.type==='select'){
+      return '<div class="field"><label>'+esc(inp.label)+'</label><select data-k="'+inp.k+'">'+
+        inp.options.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(val)===o[0]?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+
+        '</select></div>';
+    }
+    if(inp.type==='text'){
+      return '<div class="field wide"><label>'+esc(inp.label)+'</label><textarea data-k="'+inp.k+'">'+esc(val)+'</textarea></div>';
+    }
+    var attrs='data-k="'+inp.k+'" type="number" value="'+esc(val)+'" step="'+(inp.step||'any')+'"'+
+      (inp.min!=null?' min="'+inp.min+'"':'')+(inp.max!=null?' max="'+inp.max+'"':'');
+    return '<div class="field"><label>'+esc(inp.label)+ (inp.unit?' <span class="unit">,'+esc(inp.unit)+'</span>':'')+
+      '</label><input '+attrs+'></div>';
+  }).join('');
+}
+function buildNav(){
+  var navMain=document.getElementById('nav-main');
+  navMain.innerHTML=CATS.map(function(c){
+    var cnt=FORMULAS.filter(function(f){return f.cat===c.id;}).length;
+    return '<a href="#/c/'+c.id+'" data-cat="'+c.id+'">'+esc(c.name)+'<span class="cnt">'+cnt+'</span></a>';
+  }).join('');
+  var totalScen=Object.keys(state.scenarios).reduce(function(s,k){return s+state.scenarios[k].length;},0);
+  document.getElementById('nav-personal').innerHTML=
+    '<a href="#/fav" data-cat="fav">★ Обрані<span class="cnt">'+state.favs.length+'</span></a>'+
+    '<a href="#/scenarios" data-cat="scenarios">⚑ Збережені сценарії<span class="cnt">'+totalScen+'</span></a>';
+}
+function setActiveNav(key){
+  document.querySelectorAll('#nav-main a,#nav-personal a').forEach(function(a){
+    a.classList.toggle('active',a.getAttribute('data-cat')===key);
+  });
+}
+function resultTable(rows){
+  return '<table class="results"><tr><th>Показник</th><th>Значення</th></tr>'+rows.map(function(r){
+    return '<tr><td>'+esc(r[0])+'</td><td class="num">'+esc(r[1])+'</td></tr>';
+  }).join('')+'</table>';
+}
+function recalc(card,def){
+  var raw=currentValues(def);
+  var errBox=card.querySelector('[data-role=error]');
+  var resBox=card.querySelector('[data-role=results]');
+  var noteBox=card.querySelector('[data-role=note]');
+  var chartBox=card.querySelector('[data-role=chart]');
+  try{
+    var out=def.compute(raw,def);
+    card._out=out;
+    errBox.innerHTML='';
+    resBox.innerHTML=resultTable(out.results);
+    noteBox.innerHTML='<div class="note">'+esc(out.note)+'</div>';
+    if(card._chart){card._chart.setSpec(out.chart);}
+    else{card._chart=mountChart(chartBox,out.chart);}
+  }catch(err){
+    card._out=null;
+    errBox.innerHTML='<div class="error">'+esc(err.message||String(err))+'</div>';
+    resBox.innerHTML='';noteBox.innerHTML='';chartBox.innerHTML='';card._chart=null;
+  }
+}
+function numericOf(str){
+  var s=String(str).replace(/[\s ]/g,'').replace(',','.');
+  var m=s.match(/^[-+]?\d+(\.\d+)?/);
+  return m?parseFloat(m[0]):NaN;
+}
+function overlayOf(spec){
+  if(spec.type==='xy'&&spec.series.length)return {points:spec.series[0].points,xLabel:spec.xLabel,yLabel:spec.yLabel};
+  if(spec.type==='bars'&&spec.groups.length){
+    return {points:spec.groups[0].values.map(function(y,i){return [i+1,y];}),xLabel:'№ категорії',yLabel:spec.yLabel};
+  }
+  return null;
+}
+function scenarioDiff(v,base){
+  var a=numericOf(v),b=numericOf(base);
+  if(!isFinite(a)||!isFinite(b)||b===0)return '';
+  var d=a-b,rel=d/Math.abs(b)*100;
+  return '<span class="diff">Δ '+fmt(d,2)+' ('+(rel>=0?'+':'')+fmt(rel,1)+'%)</span>';
+}
+function renderScenarios(card,def){
+  var box=card.querySelector('[data-role=scenarios]');
+  var arr=state.scenarios[def.id]||[];
+  if(!arr.length){box.innerHTML='';return;}
+  var computed=arr.map(function(s){
+    try{return {name:s.name,out:def.compute(s.values,def)};}
+    catch(e){return {name:s.name,error:e.message};}
+  });
+  var base=computed[0].out;
+  var html='<h3>Порівняння сценаріїв (до 3)</h3><div>';
+  html+=arr.map(function(s,i){
+    return '<span class="scen-item" style="display:inline-block;margin-right:6px"><span class="name">'+esc(s.name)+'</span> '+
+      '<button class="btn" data-scen-load="'+i+'">Завантажити</button>'+
+      '<button class="btn danger" data-scen-del="'+i+'">Видалити</button></span>';
+  }).join('');
+  html+='</div>';
+  html+='<div class="toolbar"><button class="btn" data-act="exp-comp">Експорт порівняння CSV</button></div>';
+  if(base){
+    html+='<table class="results"><tr><th>Показник</th>'+computed.map(function(c){return '<th>'+esc(c.name)+'</th>';}).join('')+'</tr>';
+    base.results.forEach(function(r,ri){
+      html+='<tr><td>'+esc(r[0])+'</td>'+computed.map(function(c,ci){
+        if(!c.out)return '<td class="muted">помилка</td>';
+        var cell=c.out.results[ri];
+        if(!cell)return '<td>—</td>';
+        return '<td class="num">'+esc(cell[1])+(ci>0?scenarioDiff(cell[1],r[1]):'')+'</td>';
+      }).join('')+'</tr>';
+    });
+    html+='</table><div class="muted" style="font-size:12px">Δ — абсолютна та відносна різниця відносно базового сценарію «'+esc(arr[0].name)+'».</div>';
+    var overlays=computed.map(function(c){
+      if(!c.out)return null;
+      var ov=overlayOf(c.out.chart);
+      return ov?{name:c.name,points:ov.points}:null;
+    });
+    if(overlays.every(Boolean)){
+      html+='<div data-role="scen-chart"></div>';
+    }else{
+      html+='<div class="muted" style="font-size:13px;margin-top:8px">Спільний графік кривих недоступний для діаграми цього типу — порівняння доступне в таблиці.</div>';
+    }
+  }else{
+    html+='<div class="error">'+esc(computed[0].error)+'</div>';
+  }
+  box.innerHTML=html;
+  var expBtn=box.querySelector('[data-act=exp-comp]');
+  if(expBtn)expBtn.addEventListener('click',function(){exportComparisonCSV(def);});
+  box.querySelectorAll('[data-scen-load]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var i=Number(btn.getAttribute('data-scen-load'));
+      state.current[def.id]=JSON.parse(JSON.stringify(arr[i].values));
+      renderRoute();
+    });
+  });
+  box.querySelectorAll('[data-scen-del]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var i=Number(btn.getAttribute('data-scen-del'));
+      state.scenarios[def.id].splice(i,1);
+      if(!state.scenarios[def.id].length)delete state.scenarios[def.id];
+      saveScenarios();buildNav();renderScenarios(card,def);
+    });
+  });
+  var chartHost=box.querySelector('[data-role=scen-chart]');
+  if(chartHost){
+    var series=computed.map(function(c,i){return {name:c.name,points:overlays[i].points};});
+    var first=overlayOf(base.chart);
+    mountChart(chartHost,{type:'xy',xLabel:first.xLabel,yLabel:first.yLabel,series:series});
+  }
+}
+function buildCard(def){
+  var card=document.createElement('div');
+  card.className='card';
+  var values=currentValues(def);
+  var fav=state.favs.indexOf(def.id)>=0;
+  card.innerHTML=
+   '<h2>'+esc(def.name)+' <span class="chip">'+esc(catName(def.cat))+'</span> '+
+     '<button class="btn icon fav" data-act="fav" title="Обрані">'+(fav?'★':'☆')+'</button></h2>'+
+   '<div class="desc">'+esc(def.desc)+'</div>'+
+   '<div class="area"><b>Типова сфера:</b> '+esc(def.area)+'</div>'+
+   '<div class="formula">'+def.formula+'</div>'+
+   '<ul class="vars">'+def.vars+'</ul>'+
+   '<h3>Вхідні дані</h3><div class="inputs">'+inputsHTML(def,values)+'</div>'+
+   '<div class="toolbar">'+
+     '<button class="btn" data-act="reset">Скинути приклад</button>'+
+     '<input type="text" data-role="scen-name" placeholder="Назва сценарію" maxlength="40" style="width:150px">'+
+     '<button class="btn primary" data-act="save-scen">＋ Зберегти як сценарій</button>'+
+     '<button class="btn" data-act="export-csv">Експорт CSV</button>'+
+     '<button class="btn" data-act="export-json">JSON</button>'+
+   '</div>'+
+   '<div data-role="error"></div>'+
+   '<h3>Результати</h3><div data-role="results"></div>'+
+   '<div data-role="note"></div>'+
+   '<h3>Графік</h3><div data-role="chart"></div>'+
+   '<div data-role="scenarios"></div>';
+  card.querySelectorAll('[data-k]').forEach(function(el){
+    el.addEventListener('input',function(){
+      currentValues(def)[el.getAttribute('data-k')]=el.value;
+      if(def.onFieldChange)def.onFieldChange(card,def,el.getAttribute('data-k'));
+      recalc(card,def);
+    });
+  });
+  card.querySelector('[data-act=fav]').addEventListener('click',function(){
+    var i=state.favs.indexOf(def.id);
+    if(i>=0)state.favs.splice(i,1);else state.favs.push(def.id);
+    saveFavs();buildNav();
+    this.textContent=state.favs.indexOf(def.id)>=0?'★':'☆';
+  });
+  card.querySelector('[data-act=reset]').addEventListener('click',function(){
+    state.current[def.id]=defaultValues(def);
+    renderRoute();
+  });
+  card.querySelector('[data-act=save-scen]').addEventListener('click',function(){
+    var nameInput=card.querySelector('[data-role=scen-name]');
+    var arr=state.scenarios[def.id]||(state.scenarios[def.id]=[]);
+    if(arr.length>=3){showCardStatus(card,'Можна зберегти не більше 3 сценаріїв для однієї формули. Видаліть один із наявних.',true);return;}
+    var name=nameInput.value.trim()||('Сценарій '+(arr.length+1));
+    arr.push({name:name,values:JSON.parse(JSON.stringify(currentValues(def)))});
+    saveScenarios();buildNav();nameInput.value='';
+    renderScenarios(card,def);
+    showCardStatus(card,'Сценарій «'+name+'» збережено.',false);
+  });
+  card.querySelector('[data-act=export-csv]').addEventListener('click',function(){exportCalculation(def,'csv');});
+  card.querySelector('[data-act=export-json]').addEventListener('click',function(){exportCalculation(def,'json');});
+  recalc(card,def);
+  renderScenarios(card,def);
+  return card;
+}
+function showCardStatus(card,msg,isError){
+  var box=card.querySelector('[data-role=error]');
+  box.innerHTML=isError?'<div class="error">'+esc(msg)+'</div>':'<div class="ok-msg">'+esc(msg)+'</div>';
+}
+/* ===================== Експорт / імпорт ===================== */
+function exportCalculation(def,kind){
+  var out;
+  try{out=def.compute(currentValues(def),def);}catch(err){alert('Не вдалося експортувати: '+err.message);return;}
+  var raw=currentValues(def);
+  if(kind==='json'){
+    download(def.id+'.json',JSON.stringify({app:'forecast-hub',type:'calculation',formula:def.id,
+      name:def.name,values:raw,results:out.results,note:out.note,exportedAt:new Date().toISOString()},null,2),'application/json');
+  }else{
+    var rows=[['Формула',def.name],[],['Вхідні дані']];
+    def.inputs.forEach(function(inp){rows.push([inp.label,raw[inp.k]]);});
+    rows.push([],['Результати'],['Показник','Значення']);
+    out.results.forEach(function(r){rows.push([r[0],r[1]]);});
+    rows.push([],['Пояснення',out.note]);
+    download(def.id+'.csv',toCSV(rows),'text/csv;charset=utf-8');
+  }
+}
+function exportComparisonCSV(def){
+  var arr=state.scenarios[def.id]||[];
+  if(!arr.length)return;
+  var computed=arr.map(function(s){
+    try{return {name:s.name,out:def.compute(s.values,def)};}
+    catch(e){return {name:s.name,out:null,error:e.message};}
+  });
+  var base=computed[0].out;
+  var rows=[['Формула',def.name],['Δ — відносно базового сценарію «'+arr[0].name+'»'],[],
+    ['Показник'].concat(arr.map(function(s){return s.name;}))];
+  if(base)base.results.forEach(function(r,ri){
+    var row=[r[0]];
+    computed.forEach(function(c,ci){
+      if(!c.out||!c.out.results[ri]){row.push(c.error||'—');return;}
+      var val=c.out.results[ri][1];
+      row.push(ci===0?val:val+' ('+diffPlain(val,r[1])+')');
+    });
+    rows.push(row);
+  });
+  download(def.id+'-scenarios.csv',toCSV(rows),'text/csv;charset=utf-8');
+}
+function diffPlain(v,base){
+  var a=numericOf(v),b=numericOf(base);
+  if(!isFinite(a)||!isFinite(b)||b===0)return 'Δ н/д';
+  var d=a-b,rel=d/Math.abs(b)*100;
+  return 'Δ '+(d>=0?'+':'')+fmt(d,2)+', '+(rel>=0?'+':'')+fmt(rel,1)+'%';
+}
+function exportAllScenarios(kind){
+  var data=state.scenarios;
+  if(!Object.keys(data).length){alert('Немає збережених сценаріїв для експорту.');return;}
+  if(kind==='json'){
+    download('forecast-hub-scenarios.json',JSON.stringify({app:'forecast-hub',type:'scenarios',data:data,exportedAt:new Date().toISOString()},null,2),'application/json');
+    return;
+  }
+  var rows=[['Формула','Сценарій','Показник','Значення']];
+  Object.keys(data).forEach(function(fid){
+    var def=getFormula(fid);if(!def)return;
+    data[fid].forEach(function(s){
+      var out;try{out=def.compute(s.values,def);}catch(e){return;}
+      out.results.forEach(function(r){rows.push([def.name,s.name,r[0],r[1]]);});
+    });
+  });
+  download('forecast-hub-scenarios.csv',toCSV(rows),'text/csv;charset=utf-8');
+}
+function importJSON(file,statusCb){
+  var reader=new FileReader();
+  reader.onload=function(){
+    try{
+      var obj=JSON.parse(reader.result);
+      if(!obj||obj.app!=='forecast-hub')throw new Error('Це не файл Forecast Hub (поле app ≠ forecast-hub)');
+      var imported=0;
+      function pushScenario(fid,name,values){
+        if(!getFormula(fid)||!values||typeof values!=='object')return;
+        var arr=state.scenarios[fid]||(state.scenarios[fid]=[]);
+        if(arr.length>=3)return;
+        arr.push({name:String(name||'Імпортований'),values:values});
+        imported++;
+      }
+      if(obj.type==='scenarios'&&obj.data){
+        Object.keys(obj.data).forEach(function(fid){
+          (obj.data[fid]||[]).forEach(function(s){pushScenario(fid,s.name,s.values);});
+        });
+      }else if(obj.type==='calculation'&&obj.formula){
+        pushScenario(obj.formula,obj.name,obj.values);
+      }else throw new Error('Невідомий тип імпорту: '+obj.type);
+      if(!imported)throw new Error('Не вдалося імпортувати сценарії (можливо, ліміт 3 на формулу вже вичерпано)');
+      saveScenarios();buildNav();renderRoute();
+      statusCb('Імпортовано сценаріїв: '+imported,false);
+    }catch(err){statusCb('Помилка імпорту: '+err.message,true);}
+  };
+  reader.readAsText(file,'utf-8');
+}
+/* ===================== Подання: сценарії, обрані, пошук ===================== */
+function scenariosView(){
+  var view=document.getElementById('view');
+  var total=Object.keys(state.scenarios).reduce(function(s,k){return s+state.scenarios[k].length;},0);
+  var html='<div class="card"><h2>⚑ Збережені сценарії</h2>'+
+   '<div class="toolbar">'+
+    '<button class="btn primary" data-act="exp-all-json">Експорт усіх JSON</button>'+
+    '<button class="btn" data-act="exp-all-csv">Експорт усіх CSV</button>'+
+    '<label class="btn">Імпорт JSON<input type="file" accept=".json,application/json" data-role="import" style="display:none"></label>'+
+   '</div><div data-role="status"></div></div>';
+  if(!total)html+='<div class="card empty">Сценаріїв поки немає. Відкрийте формулу та натисніть «Зберегти як сценарій» (до 3 на формулу).</div>';
+  Object.keys(state.scenarios).forEach(function(fid){
+    var def=getFormula(fid);if(!def)return;
+    html+='<div class="card"><h3>'+esc(def.name)+'</h3>';
+    state.scenarios[fid].forEach(function(s,i){
+      var out=null,err='';
+      try{out=def.compute(s.values,def);}catch(e){err=e.message;}
+      html+='<div class="scen-item"><span class="name">'+esc(s.name)+'</span> '+
+        '<button class="btn" data-open="'+fid+'">Відкрити формулу</button> '+
+        '<button class="btn danger" data-del="'+fid+'" data-i="'+i+'">Видалити</button>'+
+        (out?'<div class="muted" style="font-size:13px;margin-top:6px">'+out.results.slice(0,3).map(function(r){return esc(r[0])+': <b>'+esc(r[1])+'</b>';}).join('<br>')+'</div>'
+            :'<div class="error">Помилка розрахунку: '+esc(err)+'</div>')+
+        '</div>';
+    });
+    html+='</div>';
+  });
+  view.innerHTML=html;
+  view.querySelector('[data-act=exp-all-json]').addEventListener('click',function(){exportAllScenarios('json');});
+  view.querySelector('[data-act=exp-all-csv]').addEventListener('click',function(){exportAllScenarios('csv');});
+  view.querySelector('[data-role=import]').addEventListener('change',function(e){
+    var f=e.target.files[0];if(!f)return;
+    importJSON(f,function(msg,isErr){
+      view.querySelector('[data-role=status]').innerHTML=isErr?'<div class="error">'+esc(msg)+'</div>':'<div class="ok-msg">'+esc(msg)+'</div>';
+    });
+  });
+  view.querySelectorAll('[data-open]').forEach(function(b){b.addEventListener('click',function(){location.hash='#/f/'+b.getAttribute('data-open');});});
+  view.querySelectorAll('[data-del]').forEach(function(b){b.addEventListener('click',function(){
+    var fid=b.getAttribute('data-del'),i=Number(b.getAttribute('data-i'));
+    state.scenarios[fid].splice(i,1);
+    if(!state.scenarios[fid].length)delete state.scenarios[fid];
+    saveScenarios();buildNav();renderRoute();
+  });});
+}
+function renderRoute(){
+  state.charts=[];
+  var view=document.getElementById('view');
+  view.innerHTML='';
+  var h=location.hash||('#/f/'+FORMULAS[0].id);
+  var parts=h.replace(/^#\//,'').split('/');
+  var node;
+  if(parts[0]==='c'){
+    var cat=CATS.filter(function(c){return c.id===parts[1];})[0];
+    if(!cat){location.hash='#/f/'+FORMULAS[0].id;return;}
+    setActiveNav(cat.id);
+    view.innerHTML='<h2 style="margin:0 0 14px">'+esc(cat.name)+'</h2>';
+    FORMULAS.filter(function(f){return f.cat===cat.id;}).forEach(function(f){view.appendChild(buildCard(f));});
+  }else if(parts[0]==='f'){
+    var def=getFormula(parts[1]);
+    if(!def){location.hash='#/f/'+FORMULAS[0].id;return;}
+    setActiveNav(def.cat);
+    view.appendChild(buildCard(def));
+  }else if(parts[0]==='fav'){
+    setActiveNav('fav');
+    var favs=FORMULAS.filter(function(f){return state.favs.indexOf(f.id)>=0;});
+    view.innerHTML='<h2 style="margin:0 0 14px">★ Обрані формули</h2>';
+    if(!favs.length)view.innerHTML+='<div class="card empty">Немає обраних формул. Натисніть ☆ на картці формули.</div>';
+    favs.forEach(function(f){view.appendChild(buildCard(f));});
+  }else if(parts[0]==='scenarios'){
+    setActiveNav('scenarios');
+    scenariosView();
+    return;
+  }else{
+    location.hash='#/f/'+FORMULAS[0].id;return;
+  }
+  setTimeout(redrawCharts,0);
+  view.insertAdjacentHTML('beforeend','<div class="footer-note">Гарячі клавіші: <span class="kbd">/</span> — пошук, <span class="kbd">T</span> — перемкнення теми. Уся логіка працює офлайн у цьому файлі.</div>');
+}
+function renderSearch(){
+  state.charts=[];
+  var q=state.query.trim().toLowerCase();
+  var view=document.getElementById('view');
+  if(!q){renderRoute();return;}
+  setActiveNav(null);
+  var found=FORMULAS.filter(function(f){
+    var text=(f.name+' '+f.desc+' '+f.area+' '+f.formula.replace(/<[^>]+>/g,' ')).toLowerCase();
+    return text.indexOf(q)>=0;
+  });
+  view.innerHTML='<h2 style="margin:0 0 14px">Пошук: «'+esc(state.query)+'» — знайдено '+found.length+'</h2>';
+  if(!found.length)view.innerHTML+='<div class="card empty">Нічого не знайдено. Спробуйте інший запит.</div>';
+  found.forEach(function(f){view.appendChild(buildCard(f));});
+  setTimeout(redrawCharts,0);
+}
+function redrawCharts(){state.charts.forEach(function(c){c.draw();});}
+/* ===================== Тема, події, ініціалізація ===================== */
+function applyTheme(){
+  document.documentElement.setAttribute('data-theme',state.theme);
+  var btn=document.getElementById('theme-toggle');
+  if(btn)btn.textContent=state.theme==='dark'?'☀️':'🌙';
+}
+function toggleTheme(){
+  state.theme=state.theme==='dark'?'light':'dark';
+  lsSet(LS_THEME,state.theme);
+  applyTheme();
+  if(state.query.trim())renderSearch();else renderRoute();
+}
+function init(){
+  applyTheme();
+  buildNav();
+  document.getElementById('theme-toggle').addEventListener('click',toggleTheme);
+  document.getElementById('burger').addEventListener('click',function(){
+    document.getElementById('sidebar').classList.toggle('open');
+  });
+  document.getElementById('search').addEventListener('input',function(e){
+    state.query=e.target.value;
+    if(state.query.trim())renderSearch();else renderRoute();
+  });
+  document.getElementById('sidebar').addEventListener('click',function(e){
+    if(e.target.tagName==='A')document.getElementById('sidebar').classList.remove('open');
+  });
+  window.addEventListener('hashchange',function(){if(state.query.trim())renderSearch();else renderRoute();});
+  var rt;
+  window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){
+    state.charts.forEach(function(c){c.draw();});
+  },150);});
+  document.addEventListener('keydown',function(e){
+    var tag=(e.target.tagName||'').toLowerCase();
+    var typing=tag==='input'||tag==='textarea'||tag==='select';
+    if(e.key==='/'&&!typing){e.preventDefault();document.getElementById('search').focus();}
+    else if((e.key==='t'||e.key==='T'||e.key==='е'||e.key==='Е')&&!typing){toggleTheme();}
+    else if(e.key==='Escape'){document.getElementById('sidebar').classList.remove('open');}
+  });
+  renderRoute();
+}
+globalThis.FH={FORMULAS:FORMULAS,CATS:CATS,getFormula:getFormula,readInputs:readInputs,defaultValues:defaultValues,normCDF:normCDF};
+if(typeof document!=='undefined')init();
+</script>
+</body>
+</html>
