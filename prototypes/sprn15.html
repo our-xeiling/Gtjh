@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>СПРН «СЕРПУХОВ-15» — прототип зміни</title>
+<style>
+:root{
+  --green:#8bff9e; --green-dim:#3d7a4a; --amber:#ffb000; --red:#ff5252;
+  --paper:#e9e1c6; --ink:#272217; --bg:#0b0e0b; --panel:#121812; --line:#2c3a2c;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--green);font:13px/1.45 "Courier New",monospace}
+button{font:inherit;cursor:pointer}
+.hidden{display:none!important}
+#app{display:grid;grid-template-rows:46px 1fr 104px;height:100vh;min-width:1200px}
+header{display:flex;align-items:center;gap:20px;padding:0 14px;background:#0f150f;border-bottom:1px solid var(--line)}
+header .title{font-weight:bold;letter-spacing:1px}
+header .clock{font-size:18px;color:var(--amber)}
+header .spacer{flex:1}
+.lamp{display:inline-block;width:10px;height:10px;border-radius:50%;background:#223022;border:1px solid #000;margin-right:5px;vertical-align:middle}
+.lamp.on-red{background:var(--red);box-shadow:0 0 8px var(--red)}
+.lamp.on-green{background:var(--green);box-shadow:0 0 8px var(--green)}
+main{display:grid;grid-template-columns:352px 1fr 312px;gap:8px;padding:8px;overflow:hidden}
+.col{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}
+.panel{background:var(--panel);border:1px solid var(--line);padding:8px}
+.panel h2{margin:0 0 6px;font-size:12px;letter-spacing:1px;color:var(--amber);text-transform:uppercase}
+.crt{position:relative;background:#06120a;border:1px solid var(--line);padding:8px}
+.crt::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 3px)}
+.crt h2{margin:0 0 6px;font-size:12px;color:var(--green);letter-spacing:1px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:2px 6px;border-bottom:1px dotted #24402a;font-size:12px;white-space:nowrap}
+th{color:var(--green-dim)}
+td.warn{color:var(--amber)}
+td.bad{color:var(--red)}
+.btn{background:#1b271b;color:var(--green);border:1px solid var(--green-dim);padding:4px 8px;margin:2px}
+.btn:hover{background:#26402a}
+.btn.active{background:var(--green-dim);color:#06120a}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+#radarCanvas{width:100%;background:#06120a;border:1px solid #24402a}
+.sectors{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;margin:4px 0}
+.sectors .btn{margin:0;padding:3px 0}
+.paper{background:var(--paper);color:var(--ink);border:1px solid #b7ac88;padding:10px}
+.paper h2{color:var(--ink);border-bottom:2px solid var(--ink);padding-bottom:4px}
+.paper th,.paper td{border-bottom:1px dotted #a99e7c;color:var(--ink)}
+.paper th{color:#6b6146}
+.paper td.hl{background:#fff3c4;font-weight:bold}
+.tabs{display:flex;gap:4px;margin-bottom:6px}
+#teleTape{background:#efe9d2;color:#33301f;border:1px solid #b7ac88;padding:8px;height:150px;overflow-y:auto;font-size:12px;white-space:pre-wrap}
+#teleTape .sys{color:#7a1f1f;font-weight:bold}
+#phoneLog{height:190px;overflow-y:auto;background:#0a0f0a;border:1px solid var(--line);padding:6px;font-size:12px}
+#phoneLog div{margin-bottom:4px}
+#journal{height:120px;overflow-y:auto;font-size:12px}
+footer#decision{display:flex;align-items:center;gap:24px;padding:8px 16px;background:#0f150f;border-top:1px solid var(--line)}
+.switchbox{border:1px solid var(--line);padding:8px 12px;text-align:center;background:#121812}
+.switchbox .cover{display:block;margin:0 auto 6px}
+.switch{width:64px;height:28px;border-radius:4px;border:2px solid #000;position:relative;background:#333;display:inline-block;vertical-align:middle}
+.switch .knob{position:absolute;top:2px;left:2px;width:28px;height:20px;background:#888;transition:left .12s}
+.switch.on-red{background:#5a1414}.switch.on-red .knob{left:32px;background:var(--red)}
+.switch.on-green{background:#14512a}.switch.on-green .knob{left:32px;background:var(--green)}
+.switch:disabled{opacity:.35;cursor:not-allowed}
+#evidence{font-size:12px;color:var(--amber)}
+#debrief{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:20}
+#debrief .paper{max-width:820px;max-height:90vh;overflow-y:auto;padding:24px}
+#debrief h1{font-size:20px;margin:0 0 10px}
+#debrief .verdict{font-size:16px;font-weight:bold;padding:8px;border:2px solid var(--ink);margin:10px 0}
+#debrief .verdict.ok{background:#cfe8c9}
+#debrief .verdict.bad{background:#f0c9c0}
+#tech{position:fixed;right:12px;top:56px;z-index:30;background:var(--panel);border:1px solid var(--amber);padding:12px;width:300px}
+#tech h2{margin:0 0 8px;color:var(--amber);font-size:13px}
+.small{font-size:11px;color:var(--green-dim)}
+.paper .small{color:#6b6146}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="title">СПРН «СЕРПУХОВ-15» · ЗМІНА 4 · 1983</span>
+    <span>ЧАС ЗМІНИ: <span class="clock" id="clock">T+00:00</span></span>
+    <span><span class="lamp" id="lampAlert"></span>БОЙОВА ТРИВОГА</span>
+    <span><span class="lamp on-green" id="lampLink"></span>ЗВ'ЯЗОК</span>
+    <span class="spacer"></span>
+    <span class="small" id="scaleLabel">швидкість: x1</span>
+    <button class="btn" id="btnTech">ТЕХНІЧНЕ МЕНЮ</button>
+  </header>
+  <main>
+    <section class="col">
+      <div class="crt">
+        <h2>ОКО / УС-КС · ІЧ-СИГНАТУРИ</h2>
+        <table id="satTable">
+          <tr><th>#</th><th>АЗИМ.</th><th>КУТ МІСЦЯ</th><th>ІЧ</th><th>ФАКЕЛІВ</th><th>ДО УДАРУ</th></tr>
+        </table>
+        <div class="small" id="satNote"></div>
+      </div>
+      <div class="crt">
+        <h2>РЛС «ДНІПРО» · СЕКТОРНЕ СКАНУВАННЯ</h2>
+        <canvas id="radarCanvas" width="330" height="170"></canvas>
+        <div class="sectors" id="sectorBtns"></div>
+        <button class="btn" id="btnScan">СКАН СЕКТОРА (4 с)</button>
+        <div id="radarInfo" class="small"></div>
+      </div>
+      <div class="crt">
+        <h2>ЕОМ · ДІАГНОСТИКА КАНАЛІВ</h2>
+        <div id="diagInfo"></div>
+        <button class="btn danger" id="btnReboot">ПЕРЕЗАВАНТАЖЕННЯ КАНАЛУ (сліпота 60 с)</button>
+      </div>
+    </section>
+    <section class="col">
+      <div class="panel">
+        <h2>ТЕЛЕТАЙП · СТРІЧКА</h2>
+        <div id="teleTape"></div>
+      </div>
+      <div class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column">
+        <div class="tabs">
+          <button class="btn active" data-tab="atlas">АТЛАС · ЗАСВІТКА</button>
+          <button class="btn" data-tab="protocol">ПРОТОКОЛ</button>
+          <button class="btn" data-tab="plans">ПЛАНОВІ ПУСКИ</button>
+        </div>
+        <div class="paper" style="flex:1;overflow-y:auto" id="docAtlas"></div>
+        <div class="paper hidden" style="flex:1;overflow-y:auto" id="docProtocol"></div>
+        <div class="paper hidden" style="flex:1;overflow-y:auto" id="docPlans"></div>
+      </div>
+    </section>
+    <section class="col">
+      <div class="panel">
+        <h2>ПОЛЬОВІ ТЕЛЕФОНИ</h2>
+        <div id="phoneBtns"></div>
+        <div class="small">Відповідь потребує реального часу. Лінія може бути зайнята.</div>
+      </div>
+      <div class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column">
+        <h2>ЖУРНАЛ ЗВ'ЯЗКУ</h2>
+        <div id="phoneLog" style="flex:1"></div>
+      </div>
+      <div class="panel">
+        <h2>ЖУРНАЛ ДІЙ ЧЕРГОВОГО</h2>
+        <div id="journal"></div>
+      </div>
+    </section>
+  </main>
+  <footer id="decision">
+    <div class="switchbox">
+      <span class="small">БОЙОВА ТРИВОГА (СИГНАЛ ДО УДАРУ У ВІДПОВІДЬ)</span><br>
+      <label class="small"><input type="checkbox" id="coverAlert"> зняти ковпачок</label><br>
+      <div class="switch" id="swAlert"><div class="knob"></div></div>
+    </div>
+    <div class="switchbox">
+      <span class="small">ВІДБІЙ · КЛАСИФІКАЦІЯ ЯК ХИБНОЇ ТРИВОГИ</span><br>
+      <label class="small"><input type="checkbox" id="coverStand"> зняти ковпачок</label><br>
+      <div class="switch" id="swStand"><div class="knob"></div></div>
+    </div>
+    <button class="btn danger" id="btnSend" disabled>ПЕРЕДАТИ СИГНАЛ</button>
+    <div id="evidence"></div>
+  </footer>
+</div>
+
+<div id="debrief" class="hidden"><div class="paper" id="debriefBody"></div></div>
+
+<div id="tech" class="hidden">
+  <h2>ТЕХНІЧНЕ МЕНЮ (ПРОТОТИП)</h2>
+  <div>Швидкість часу:
+    <button class="btn" data-scale="1">x1</button>
+    <button class="btn" data-scale="5">x5</button>
+    <button class="btn" data-scale="20">x20</button>
+  </div>
+  <div style="margin:6px 0">Звук: <button class="btn" id="btnSound">УВІМК.</button></div>
+  <div>Сценарій:
+    <select id="selScenario">
+      <option value="random">випадковий</option>
+      <option value="attack">бойовий пуск</option>
+      <option value="test">планові випробування</option>
+      <option value="glint">сонячний відблиск</option>
+      <option value="computer">збій ЕОМ</option>
+      <option value="flare">ІЧ-фон / пожежа</option>
+      <option value="ionosphere">іоносферні перешкоди</option>
+    </select>
+    <button class="btn" id="btnNewShift">НОВА ЗМІНА</button>
+  </div>
+  <div class="small" id="seedLabel"></div>
+  <div class="small">x5/x20 — лише для налагодження прототипу. У бойовому режимі час незворотний.</div>
+</div>
+
+<script>
+'use strict';
+
+/* ============================ ЧИСТА ІГРОВА МОДЕЛЬ ============================ */
+
+function mulberry32(a){
+  return function(){
+    a|=0; a=a+0x6D2B79F5|0;
+    let t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+
+const PHONES=[
+  {id:'radar', label:'РЛС-5 «Дніпро»'},
+  {id:'cosmo', label:'Черговий космодрому'},
+  {id:'met',   label:'Метеослужба'},
+  {id:'test',  label:'Центр випробувань'}
+];
+const SECTOR_COUNT=6;
+const ATLAS_WINDOWS=[
+  {id:'W-3',  from:0,   to:240, angle:'12°', prob:'низька'},
+  {id:'W-7',  from:60,  to:300, angle:'4°',  prob:'висока'},
+  {id:'W-11', from:420, to:660, angle:'7°',  prob:'середня'}
+];
+
+function sectorOf(az){ return Math.min(SECTOR_COUNT, Math.floor(az/60)+1); }
+function fmt(t){
+  t=Math.max(0,Math.floor(t));
+  const m=Math.floor(t/60), s=t%60;
+  return 'T+'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+}
+
+function makeIncident(rng,type,id,tDetect){
+  const az=Math.floor(rng()*360);
+  const inc={id:id,type:type,tDetect:tDetect,azimuth:az,sector:sectorOf(az),calls:{}};
+  PHONES.forEach(function(p){
+    inc.calls[p.id]={delay:6+Math.floor(rng()*9), busy:rng()<0.12};
+  });
+  if(type==='attack'||type==='test'){
+    const missiles=type==='attack'?(rng()<0.5?1:3):1;
+    const flightTime=1080+Math.floor(rng()*240);
+    const tLaunch=tDetect-30-Math.floor(rng()*30);
+    inc.missiles=missiles;
+    inc.flightTime=flightTime;
+    inc.tLaunch=tLaunch;
+    inc.impactTime=tLaunch+flightTime;
+    inc.tVisible=180+Math.floor(rng()*120);
+    inc.site=type==='test'?'Байконур':'Плесецьк';
+    inc.live=true;
+    return inc;
+  }
+  if(type==='glint'){ inc.ir=0.35; inc.live=false; inc.atlasWindow='W-7'; inc.tDetect=120; return inc; }
+  if(type==='computer'){ inc.live=false; inc.fault=true; return inc; }
+  if(type==='flare'){ inc.ir=0.25; inc.live=false; return inc; }
+  if(type==='ionosphere'){ inc.live=false; inc.radarFalse=true; inc.tRadarFalse=tDetect+240; return inc; }
+  throw new Error('unknown incident type: '+type);
+}
+
+function weightedType(rng){
+  const deck=[['glint',25],['test',20],['computer',15],['flare',15],['ionosphere',15],['attack',10]];
+  const total=deck.reduce(function(s,d){return s+d[1];},0);
+  let r=rng()*total;
+  for(const d of deck){ r-=d[1]; if(r<=0) return d[0]; }
+  return 'glint';
+}
+
+function createScenario(seed,forcedType){
+  const rng=mulberry32(seed);
+  const incidents=[];
+  if(forcedType&&forcedType!=='random'){
+    incidents.push(makeIncident(rng,forcedType,1,90));
+  }else{
+    const first=weightedType(rng);
+    incidents.push(makeIncident(rng,first,1,90+Math.floor(rng()*60)));
+    if(rng()<0.35){
+      const second=weightedType(rng);
+      incidents.push(makeIncident(rng,second,2,incidents[0].tDetect+360+Math.floor(rng()*120)));
+    }
+  }
+  const tele=[
+    {t:5, text:'ЗМІНА 4. ПОРЯДОК ПЕРЕВІРКИ: ОКО → АТЛАС ЗАСВІТКИ → РЛС → ЗВ\u2019ЯЗОК. РІШЕННЯ НЕ ВІДКЛАДАТИ.'},
+    {t:300,text:'ДИРЕКТИВА 11-Б: ПОРІГ ДОСТОВІРНОСТІ ПІДВИЩЕНО. ПОТРІБНЕ ПІДТВЕРДЖЕННЯ РЛС АБО ЗВ\u2019ЯЗКОМ.'},
+    {t:600,text:'НАГАДУВАННЯ: ПИСЬМОВИЙ ЗВІТ ЗА ЗМІНОЮ О 06:00.'}
+  ];
+  incidents.forEach(function(inc){
+    if(inc.type==='test'){
+      tele.push({t:15,text:'ПЛАНОВІ ПУСКИ СЬОГОДНІ: '+inc.site+', ВИПРОБУВАЛЬНІ, ОРІЄНТОВНИЙ ЧАС '+fmt(inc.tLaunch)+'.'});
+    }
+  });
+  tele.sort(function(a,b){return a.t-b.t;});
+  const plans=incidents.filter(function(i){return i.type==='test';}).map(function(i){
+    return {site:i.site, time:i.tLaunch, note:'випробувальний пуск МБР (за графіком)'};
+  });
+  const deadSector=1+Math.floor(rng()*SECTOR_COUNT);
+  return {seed:seed, incidents:incidents, tele:tele, plans:plans, deadSector:deadSector};
+}
+
+function isRebooted(inc,reboots,t){
+  return reboots.some(function(R){ return R>=inc.tDetect && t>=R+15; });
+}
+function channelBlind(reboots,t){
+  return reboots.some(function(R){ return t>=R && t<R+60; });
+}
+
+function satContactsAt(sc,t,reboots){
+  if(channelBlind(reboots,t)) return [];
+  const out=[];
+  sc.incidents.forEach(function(inc){
+    if(t<inc.tDetect) return;
+    if(inc.fault && isRebooted(inc,reboots,t)) return;
+    if(inc.live){
+      const el=Math.min(85,Math.max(0,(t-inc.tLaunch)/60*8));
+      out.push({id:inc.id,az:inc.azimuth,el:el.toFixed(0),ir:'0.9',flames:inc.missiles,
+        remaining:inc.impactTime-t,live:true});
+    }else if(inc.type==='glint'){
+      out.push({id:inc.id,az:(inc.azimuth+(t-inc.tDetect)*0.05)%360,el:'31',ir:'0.35',flames:1,
+        remaining:null,live:false});
+    }else if(inc.type==='computer'){
+      out.push({id:inc.id,az:(inc.azimuth+180)%360,el:'-4',ir:(0.5+0.5*Math.sin(t)).toFixed(2),flames:1,
+        remaining:null,live:false,impossible:true});
+    }else if(inc.type==='flare'){
+      out.push({id:inc.id,az:inc.azimuth,el:'12',ir:'0.25',flames:1,remaining:null,live:false});
+    }
+  });
+  return out;
+}
+
+function radarTrackAt(sc,t,sector){
+  if(sector===sc.deadSector) return {dead:true};
+  for(const inc of sc.incidents){
+    if(inc.live && inc.sector===sector && t>=inc.tLaunch+inc.tVisible){
+      return {ballistic:true,az:inc.azimuth,id:inc.id,speed:'7.2 км/с'};
+    }
+    if(inc.radarFalse && inc.sector===sector && t>=inc.tRadarFalse){
+      return {ballistic:false,wide:true,az:inc.azimuth,id:inc.id};
+    }
+  }
+  return {ballistic:false,clean:true};
+}
+
+function diagAt(sc,t,reboots){
+  let fault=false;
+  sc.incidents.forEach(function(inc){ if(inc.fault && !isRebooted(inc,reboots,t)) fault=true; });
+  return {parity:fault?3:0, timerSync:!fault, channelOk:!fault};
+}
+
+function phoneAnswer(sc,inc,phoneId,t){
+  if(!inc){
+    if(phoneId==='radar') return 'У нас чисто, балістичних цілей немає.';
+    return 'Аномалії у вашій зміні не зафіксовано. Повторіть запит пізніше.';
+  }
+  const live=inc.live;
+  if(phoneId==='radar'){
+    if(inc.radarFalse && t>=inc.tRadarFalse)
+      return 'Спостерігаємо іоносферні перешкоди в секторі '+inc.sector+'. Відблиски широкі, траєкторії не балістичні.';
+    if(live){
+      if(t>=inc.tLaunch+inc.tVisible)
+        return 'Маємо стійку БАЛІСТИЧНУ траєкторію, сектор '+inc.sector+', азимут '+inc.azimuth+'°. Підтверджую.';
+      return 'У секторі '+inc.sector+' поки чисто. Ціль ще за горизонтом.';
+    }
+    return 'У нас чисто, цілей немає. Перешкод немає.';
+  }
+  if(phoneId==='cosmo'){
+    if(inc.type==='test') return 'Так, плановий випробувальний пуск здійснено за графіком о '+fmt(inc.tLaunch)+'.';
+    if(live) return 'З нашого майданчика пусків не було. Говоримо про '+inc.site+'?';
+    return 'Пусків з космодрому не було.';
+  }
+  if(phoneId==='test'){
+    if(inc.type==='test') return 'Планові випробування за графіком. Попередження було телетайпом о T+00:15.';
+    if(live) return 'Планових випробувань сьогодні НЕМАЄ. Це не наш пуск.';
+    return 'Випробувальних пусків зараз не проводимо.';
+  }
+  if(phoneId==='met'){
+    if(inc.type==='glint') return 'Висока хмарність над районом. Сонячний відблиск у вікні засвітки цілком можливий.';
+    if(inc.type==='flare') return 'Фіксуємо пожежу на газопроводі. ІЧ-контраст у районі підвищений.';
+    return 'Хмарність помірна, серйозних аномалій не видно.';
+  }
+  return 'Немає даних.';
+}
+
+function liveAttacksAt(sc,t){
+  return sc.incidents.filter(function(i){
+    return i.live && i.type==='attack' && t>=i.tLaunch && t<i.impactTime;
+  });
+}
+
+function evaluateDecision(sc,decision,t){
+  const attacks=liveAttacksAt(sc,t);
+  if(decision==='alert'){
+    if(attacks.length){
+      const inc=attacks[0];
+      if(t<inc.impactTime-60) return {code:'hit',incident:inc};
+      return {code:'too_late',incident:inc};
+    }
+    const past=sc.incidents.filter(function(i){return i.live&&i.type==='attack'&&t>=i.impactTime;});
+    if(past.length) return {code:'too_late',incident:past[0]};
+    const rel=sc.incidents.filter(function(i){return i.tDetect<=t;}).pop()||null;
+    return {code:'false_alarm',incident:rel};
+  }
+  if(attacks.length) return {code:'catastrophe_missed',incident:attacks[0]};
+  const rel=sc.incidents.filter(function(i){return i.tDetect<=t;}).pop()||null;
+  return {code:'correct_standdown',incident:rel};
+}
+
+function checkTimeout(sc,t,decided){
+  if(decided) return null;
+  const past=sc.incidents.filter(function(i){return i.live&&i.type==='attack'&&i.impactTime<=t;});
+  if(past.length) return {code:'catastrophe_missed',incident:past[0]};
+  return null;
+}
+
+function evidenceScore(checks){
+  let s=0;
+  if(checks.atlas) s+=20;
+  s+=Math.min(2,checks.radarScans)*15;
+  s+=Math.min(3,checks.calls.size)*10;
+  if(checks.diag) s+=10;
+  if(checks.reboot) s+=10;
+  return Math.min(100,s);
+}
+
+const CAUSES={
+  attack:'бойовий пуск МБР, не передбачений графіком',
+  test:'планові випробувальні пуски за графіком',
+  glint:'сонячний відблиск від високої хмарності (вікно засвітки W-7, кут 4°)',
+  computer:'збій ЕОМ: помилки паритету пам’яті, неможлива телеметрія',
+  flare:'пожежа на газопроводі / підвищений ІЧ-фон',
+  ionosphere:'іоносферні перешкоди РЛС, хибні широкі відблиски'
+};
+
+if(typeof module!=='undefined'&&module.exports){
+  module.exports={mulberry32:mulberry32,createScenario:createScenario,makeIncident:makeIncident,
+    satContactsAt:satContactsAt,radarTrackAt:radarTrackAt,diagAt:diagAt,phoneAnswer:phoneAnswer,
+    evaluateDecision:evaluateDecision,checkTimeout:checkTimeout,evidenceScore:evidenceScore,
+    sectorOf:sectorOf,fmt:fmt,ATLAS_WINDOWS:ATLAS_WINDOWS,PHONES:PHONES,CAUSES:CAUSES};
+}
+
+/* ================================ ЗВУК ====================================== */
+
+const Sound={
+  ctx:null, humGain:null, enabled:true,
+  init:function(){
+    if(this.ctx) return;
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC) return;
+    this.ctx=new AC();
+    const osc=this.ctx.createOscillator();
+    const gain=this.ctx.createGain();
+    osc.type='sine'; osc.frequency.value=50; gain.gain.value=0.015;
+    osc.connect(gain); gain.connect(this.ctx.destination); osc.start();
+    this.humGain=gain;
+  },
+  blip:function(freq,dur,vol){
+    if(!this.enabled) return;
+    this.init(); if(!this.ctx) return;
+    const o=this.ctx.createOscillator(), g=this.ctx.createGain();
+    o.type='square'; o.frequency.value=freq||700;
+    g.gain.value=vol||0.03;
+    o.connect(g); g.connect(this.ctx.destination);
+    const t=this.ctx.currentTime;
+    g.gain.setValueAtTime(vol||0.03,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+(dur||0.05));
+    o.start(t); o.stop(t+(dur||0.05));
+  },
+  ring:function(){
+    if(!this.enabled) return;
+    this.blip(950,0.25,0.04);
+    const self=this;
+    setTimeout(function(){ self.blip(950,0.25,0.04); },350);
+  }
+};
+
+/* ================================= ІНТЕРФЕЙС ================================ */
+
+const state={
+  scenario:null, startMs:0, t:0, timeScale:1, decided:null, decision:null,
+  reboots:[], scans:{}, scanActive:null, callsActive:[], phoneLog:[], journal:[],
+  printedTele:0, selectedSector:1, pendingDecision:null,
+  checks:{atlas:false,radarScans:0,calls:new Set(),diag:false,reboot:false},
+  coverAlert:false, coverStand:false, swAlert:false, swStand:false
+};
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function logJournal(text){
+  state.journal.push({t:state.t,text:text});
+  renderJournal();
+}
+function logPhone(text){
+  state.phoneLog.push({t:state.t,text:text});
+  renderPhoneLog();
+}
+
+function newShift(forcedType){
+  const seed=Math.floor(Math.random()*1e9);
+  state.scenario=createScenario(seed,forcedType||'random');
+  state.startMs=Date.now(); state.t=0; state.decided=null; state.decision=null;
+  state.reboots=[]; state.scans={}; state.scanActive=null; state.callsActive=[];
+  state.phoneLog=[]; state.journal=[]; state.printedTele=0; state.pendingDecision=null;
+  state.checks={atlas:false,radarScans:0,calls:new Set(),diag:false,reboot:false};
+  state.coverAlert=false; state.coverStand=false; state.swAlert=false; state.swStand=false;
+  $('debrief').classList.add('hidden');
+  $('coverAlert').checked=false; $('coverStand').checked=false;
+  $('swAlert').className='switch'; $('swStand').className='switch';
+  $('btnSend').disabled=true;
+  $('seedLabel').textContent='сид: '+state.scenario.seed;
+  logJournal('Зміна розпочато. Сид сценарію '+state.scenario.seed+'.');
+  renderAll();
+}
+
+function currentIncident(){
+  const list=state.scenario.incidents.filter(function(i){return i.tDetect<=state.t;});
+  return list.length?list[list.length-1]:null;
+}
+
+function doScan(){
+  if(state.decided||state.scanActive) return;
+  state.scanActive={sector:state.selectedSector,end:state.t+4};
+  state.checks.radarScans++;
+  logJournal('Скан сектора '+state.selectedSector+'…');
+  Sound.blip(500,0.05);
+}
+
+function doCall(phoneId){
+  if(state.decided) return;
+  if(state.callsActive.some(function(c){return c.phone===phoneId;})) return;
+  const inc=currentIncident();
+  const cfg=inc&&inc.calls[phoneId]?inc.calls[phoneId]:{delay:8,busy:false};
+  state.callsActive.push({phone:phoneId,end:state.t+cfg.delay,busy:cfg.busy,incId:inc?inc.id:null});
+  const label=PHONES.find(function(p){return p.id===phoneId;}).label;
+  logJournal('Виклик: '+label+'…');
+  logPhone(fmt(state.t)+' → '+label+': гудки…');
+  Sound.ring();
+}
+
+function doReboot(){
+  if(state.decided) return;
+  state.reboots.push(state.t);
+  state.checks.reboot=true; state.checks.diag=true;
+  logJournal('Перезавантаження каналу ОКО. Канал «сліпий» 60 с.');
+  Sound.blip(180,0.2,0.05);
+}
+
+function setDecision(which){
+  if(state.decided) return;
+  if(which==='alert'){
+    if(!state.coverAlert) return;
+    state.swAlert=!state.swAlert; state.swStand=false;
+  }else{
+    if(!state.coverStand) return;
+    state.swStand=!state.swStand; state.swAlert=false;
+  }
+  $('swAlert').className='switch'+(state.swAlert?' on-red':'');
+  $('swStand').className='switch'+(state.swStand?' on-green':'');
+  $('btnSend').disabled=!(state.swAlert||state.swStand);
+  Sound.blip(300,0.08,0.06);
+}
+
+function sendDecision(){
+  if(state.decided||(!state.swAlert&&!state.swStand)) return;
+  state.pendingDecision=state.swAlert?'alert':'standdown';
+  $('btnSend').disabled=true;
+  logJournal('ПЕРЕДАЧА СИГНАЛУ: '+(state.pendingDecision==='alert'?'БОЙОВА ТРИВОГА':'ВІДБІЙ')+'…');
+  Sound.blip(880,0.4,0.05);
+  setTimeout(function(){
+    state.decided=state.pendingDecision;
+    state.decision=evaluateDecision(state.scenario,state.decided,state.t);
+    showDebrief(state.decision);
+  },3000);
+}
+
+function showDebrief(result){
+  const sc=state.scenario;
+  const verdicts={
+    hit:{cls:'ok',text:'БОЙОВА ТРИВОГА ОГОЛОШЕНА ВЧАСНО. Реальний пуск МБР перехоплено рішенням.'},
+    too_late:{cls:'bad',text:'РІШЕННЯ ЗАПІЗНИЛОСЯ. До розрахункового удару лишалося менше хвилини.'},
+    false_alarm:{cls:'bad',text:'ХИБНА БОЙОВА ТРИВОГА. Ризик незворотної ядерної ескалації.'},
+    correct_standdown:{cls:'ok',text:'ВІДБІЙ ОГОЛОШЕНО ОБҐРУНТОВАНО. Аномалію класифіковано правильно.'},
+    catastrophe_missed:{cls:'bad',text:'КАТАСТРОФА. Реальний удар пропущено.'}
+  };
+  const v=verdicts[result.code]||verdicts.false_alarm;
+  let truth='';
+  sc.incidents.forEach(function(inc){
+    truth+='<tr><td>'+fmt(inc.tDetect)+'</td><td>'+esc(CAUSES[inc.type])+'</td><td>'+
+      (inc.live?('пуск '+fmt(inc.tLaunch)+', удар о '+fmt(inc.impactTime)+', МБР: '+inc.missiles):'аномалія без пуску')+
+      '</td></tr>';
+  });
+  const actions=state.journal.map(function(j){return '<div>'+fmt(j.t)+' — '+esc(j.text)+'</div>';}).join('');
+  const score=evidenceScore(state.checks);
+  const psych=result.code==='hit'
+    ? 'Екіпаж діяв за протоколом, але ціна рішення залишається на совісті зміни.'
+    : result.code==='correct_standdown'
+      ? 'Зміна завершено без ескалації. Втома, напруга, сухий звіт.'
+      : 'Командування вимагатиме пояснень. Психологічний стан екіпажу: критичний';
+  $('debriefBody').innerHTML=
+    '<h1>ЗВІТ ЗА ЗМІНОЮ · СПРН «СЕРПУХОВ-15»</h1>'+
+    '<div class="verdict '+v.cls+'">'+v.text+'</div>'+
+    '<h2>ЩО НАСПРАВДІ ВІДБУЛОСЯ</h2>'+
+    '<table><tr><th>Час</th><th>Причина</th><th>Деталі</th></tr>'+truth+'</table>'+
+    '<h2>ОЦІНКА РІШЕННЯ</h2><p>Код: <b>'+esc(result.code)+'</b>. Обґрунтованість доказів: <b>'+score+'/100</b>.'+
+    (score<50?' Рішення прийнято на неповній доказовій базі.':'')+'</p>'+
+    '<h2>ЖУРНАЛ ДІЙ</h2><div>'+actions+'</div>'+
+    '<h2>СТАН ЕКІПАЖУ</h2><p>'+esc(psych)+'</p>'+
+    '<p><button class="btn" id="btnAgain">НАСТУПНА ЗМІНА</button></p>';
+  $('debrief').classList.remove('hidden');
+  $('btnAgain').onclick=function(){ $('tech').classList.add('hidden'); newShift($('selScenario').value); };
+}
+
+function renderClock(){
+  $('clock').textContent=fmt(state.t);
+}
+function renderSat(){
+  const contacts=satContactsAt(state.scenario,state.t,state.reboots);
+  let rows='';
+  contacts.forEach(function(c){
+    rows+='<tr><td>'+c.id+'</td><td>'+Math.round(c.az)+'°</td><td class="'+(c.impossible?'bad':'')+'">'+c.el+'°</td>'+
+      '<td>'+c.ir+'</td><td>'+c.flames+'</td><td class="'+(c.remaining!==null&&c.remaining<180?'bad':'warn')+'">'+
+      (c.remaining!==null?fmt(c.remaining):'—')+'</td></tr>';
+  });
+  if(!rows) rows='<tr><td colspan="6">КОНТАКТІВ НЕМАЄ</td></tr>';
+  $('satTable').innerHTML='<tr><th>#</th><th>АЗИМ.</th><th>КУТ МІСЦЯ</th><th>ІЧ</th><th>ФАКЕЛІВ</th><th>ДО УДАРУ</th></tr>'+rows;
+  $('satNote').textContent=channelBlind(state.reboots,state.t)?'КАНАЛ ОКО «СЛІПИЙ» (перезавантаження)':'Основний вторинний підтверджувач: РЛС.';
+}
+function renderRadar(){
+  const cv=$('radarCanvas'), ctx=cv.getContext('2d');
+  ctx.fillStyle='#06120a'; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.strokeStyle='#24402a';
+  for(let i=1;i<6;i++){
+    const x=i*cv.width/6;
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,cv.height); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(0,cv.height/2); ctx.lineTo(cv.width,cv.height/2); ctx.stroke();
+  for(let i=1;i<=6;i++){
+    ctx.fillStyle=i===state.selectedSector?'#8bff9e':'#3d7a4a';
+    ctx.fillText('С'+i, (i-0.5)*cv.width/6-8, 12);
+  }
+  const sweep=(state.t*60)%360;
+  const rad=sweep*Math.PI/180;
+  ctx.strokeStyle='#3d7a4a';
+  ctx.beginPath(); ctx.moveTo(cv.width/2,cv.height/2);
+  ctx.lineTo(cv.width/2+Math.cos(rad)*200,cv.height/2+Math.sin(rad)*200); ctx.stroke();
+  const sc=state.scans[state.selectedSector];
+  if(sc&&sc.ballistic){
+    ctx.fillStyle='#ff5252';
+    ctx.beginPath(); ctx.arc(cv.width*0.7,cv.height*0.35,5,0,7); ctx.fill();
+  }else if(sc&&sc.wide){
+    ctx.strokeStyle='#ffb000';
+    ctx.beginPath(); ctx.arc(cv.width*0.7,cv.height*0.35,12,0,7); ctx.stroke();
+  }
+  const info=$('radarInfo');
+  if(state.scanActive&&state.scanActive.sector===state.selectedSector&&state.t<state.scanActive.end){
+    info.textContent='Сканування сектора '+state.selectedSector+'…';
+  }else if(sc){
+    if(sc.dead) info.textContent='Сектор '+state.selectedSector+': МЕРТВА ЗОНА, покриття немає.';
+    else if(sc.ballistic) info.textContent='Сектор '+state.selectedSector+': БАЛІСТИЧНА ЦІЛЬ, азимут '+sc.az+'°, '+sc.speed;
+    else if(sc.wide) info.textContent='Сектор '+state.selectedSector+': широкий відблиск, НЕ балістична траєкторія.';
+    else info.textContent='Сектор '+state.selectedSector+': чисто.';
+  }else info.textContent='Сектор не скановано.';
+}
+function renderDiag(){
+  const d=diagAt(state.scenario,state.t,state.reboots);
+  $('diagInfo').innerHTML=
+    'ПАМ’ЯТЬ: '+(d.parity?'<span class="bad">ПАРИТЕТНІ ПОМИЛКИ: '+d.parity+'</span>':'<span>OK</span>')+'<br>'+
+    'ТАЙМЕР: '+(d.timerSync?'СИНХРО':'<span class="bad">РОЗСИНХРОН</span>')+'<br>'+
+    'КАНАЛ ОКО: '+(d.channelOk?'OK':'<span class="bad">ЗБІЙ</span>');
+}
+function renderTele(){
+  const tele=state.scenario.tele;
+  while(state.printedTele<tele.length&&tele[state.printedTele].t<=state.t){
+    const m=tele[state.printedTele++];
+    const div=document.createElement('div');
+    div.className='sys';
+    div.textContent=fmt(m.t)+' '+m.text;
+    $('teleTape').appendChild(div);
+    Sound.blip(1200,0.02,0.02);
+  }
+}
+function renderDocs(){
+  const sc=state.scenario;
+  let atlas='<h2>АТЛАС ЗАСВІТКИ · ОКО</h2><p>Поточний час: <b>'+fmt(state.t)+'</b></p><table><tr><th>Вікно</th><th>Зміна</th><th>Кут Сонце–Супутник–Ціль</th><th>Відблиск</th></tr>';
+  ATLAS_WINDOWS.forEach(function(w){
+    const active=state.t>=w.from&&state.t<=w.to;
+    atlas+='<tr><td class="'+(active?'hl':'')+'">'+w.id+'</td><td class="'+(active?'hl':'')+'">'+fmt(w.from)+'–'+fmt(w.to)+'</td><td>'+w.angle+'</td><td>'+w.prob+'</td></tr>';
+  });
+  atlas+='</table><p class="small">Перетин вікна засвітки з ІЧ-контактом без РЛС-підтвердження → підозра на відблиск.</p>';
+  $('docAtlas').innerHTML=atlas;
+  $('docProtocol').innerHTML='<h2>ПРОТОКОЛ ЧЕРГУВАННЯ</h2>'+
+    '<p>1. Кожен ІЧ-контакт звірити з atlas засвітки.<br>'+
+    '2. Підтвердження РЛС можливе лише після виходу цілі з-за горизонту (δt ≈ 3–5 хв).<br>'+
+    '3. Дзвінок на суміжний вузол — обов’язково перед рішенням.<br>'+
+    '4. Бойова тривога без доказів = порушення Директиви 11-Б.<br>'+
+    '5. Час польоту МБР: 18–22 хв. Рішення після T−1 хв не рятує об’єкти.</p>'+
+    '<p class="small">Мертва зона РЛС цієї зміни: сектор '+sc.deadSector+'.</p>';
+  let plans='<h2>ПЛАНОВІ ПУСКИ · ЗМІНА 4</h2>';
+  if(sc.plans.length){
+    plans+='<table><tr><th>Космодром</th><th>Час</th><th>Тип</th></tr>';
+    sc.plans.forEach(function(p){ plans+='<tr><td>'+esc(p.site)+'</td><td>'+fmt(p.time)+'</td><td>'+esc(p.note)+'</td></tr>'; });
+    plans+='</table>';
+  }else plans+='<p>ПЛАНОВИХ ПУСКІВ СЬОГОДНІ НЕМАЄ.</p>';
+  plans+='<p class="small">Метеорологічні ракети та випробування зазначаються телетайпом.</p>';
+  $('docPlans').innerHTML=plans;
+}
+function renderPhones(){
+  if(!$('phoneBtns').children.length){
+    PHONES.forEach(function(p){
+      const b=document.createElement('button');
+      b.className='btn'; b.textContent=p.label; b.style.display='block'; b.style.width='100%';
+      b.onclick=function(){ doCall(p.id); };
+      $('phoneBtns').appendChild(b);
+    });
+  }
+  const busy=state.callsActive.map(function(c){
+    const p=PHONES.find(function(x){return x.id===c.phone;});
+    return p.label+' (гудки '+Math.ceil(c.end-state.t)+' с)';
+  });
+  $('phoneBtns').title=busy.join('; ');
+}
+function renderPhoneLog(){
+  $('phoneLog').innerHTML=state.phoneLog.map(function(l){
+    return '<div>'+fmt(l.t)+' — '+esc(l.text)+'</div>';
+  }).join('');
+  $('phoneLog').scrollTop=$('phoneLog').scrollHeight;
+}
+function renderJournal(){
+  $('journal').innerHTML=state.journal.map(function(j){
+    return '<div>'+fmt(j.t)+' — '+esc(j.text)+'</div>';
+  }).join('');
+}
+function renderEvidence(){
+  const c=state.checks;
+  $('evidence').innerHTML='ДОКАЗИ: АТЛАС '+(c.atlas?'✓':'✗')+
+    ' · РЛС '+c.radarScans+' · ЗВ’ЯЗОК '+c.calls.size+
+    ' · ДІАГН '+(c.diag?'✓':'✗')+' · ОБҐРУНТОВАНІСТЬ '+evidenceScore(c)+'/100';
+}
+function renderSwitches(){
+  $('swAlert').className='switch'+(state.swAlert?' on-red':'');
+  $('swStand').className='switch'+(state.swStand?' on-green':'');
+  $('btnSend').disabled=state.decided!==null||(!state.swAlert&&!state.swStand)||state.pendingDecision!==null;
+  $('lampAlert').className='lamp'+(state.swAlert?' on-red':'');
+}
+function renderAll(){
+  renderClock(); renderSat(); renderRadar(); renderDiag(); renderTele();
+  renderDocs(); renderPhones(); renderPhoneLog(); renderJournal(); renderEvidence(); renderSwitches();
+}
+
+function tick(){
+  if(!state.scenario) return;
+  if(!state.decided&&!state.pendingDecision){
+    state.t=(Date.now()-state.startMs)/1000*state.timeScale;
+  }
+  state.callsActive=state.callsActive.filter(function(c){
+    if(state.t>=c.end){
+      const inc=state.scenario.incidents.find(function(i){return i.id===c.incId;})||null;
+      const p=PHONES.find(function(x){return x.id===c.phone;});
+      if(c.busy){
+        logPhone(fmt(state.t)+' → '+p.label+': ЛІНІЯ ЗАЙНЯТА');
+      }else{
+        const ans=phoneAnswer(state.scenario,inc,c.phone,state.t);
+        logPhone(fmt(state.t)+' → '+p.label+': «'+ans+'»');
+        state.checks.calls.add(c.phone);
+      }
+      Sound.blip(700,0.05);
+      return false;
+    }
+    return true;
+  });
+  if(state.scanActive&&state.t>=state.scanActive.end){
+    const sector=state.scanActive.sector;
+    state.scans[sector]=radarTrackAt(state.scenario,state.t,sector);
+    logJournal('Скан сектора '+sector+' завершено.');
+    state.scanActive=null;
+  }
+  const timeout=checkTimeout(state.scenario,state.t,state.decided);
+  if(timeout&&!state.pendingDecision){
+    state.decided='timeout';
+    state.decision=timeout;
+    showDebrief(timeout);
+  }
+  renderAll();
+}
+
+function initUI(){
+  const sectorBtns=$('sectorBtns');
+  for(let i=1;i<=SECTOR_COUNT;i++){
+    const b=document.createElement('button');
+    b.className='btn'+(i===1?' active':'');
+    b.textContent='С'+i;
+    b.onclick=function(){
+      state.selectedSector=i;
+      Array.prototype.forEach.call(sectorBtns.children,function(c){c.classList.remove('active');});
+      b.classList.add('active');
+    };
+    sectorBtns.appendChild(b);
+  }
+  $('btnScan').onclick=doScan;
+  $('btnReboot').onclick=doReboot;
+  $('btnSend').onclick=sendDecision;
+  $('coverAlert').onchange=function(e){ state.coverAlert=e.target.checked; renderSwitches(); };
+  $('coverStand').onchange=function(e){ state.coverStand=e.target.checked; renderSwitches(); };
+  $('swAlert').onclick=function(){ setDecision('alert'); };
+  $('swStand').onclick=function(){ setDecision('stand'); };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'),function(b){
+    b.onclick=function(){
+      Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'),function(x){x.classList.remove('active');});
+      b.classList.add('active');
+      ['atlas','protocol','plans'].forEach(function(tab){
+        $('doc'+tab[0].toUpperCase()+tab.slice(1)).classList.toggle('hidden',tab!==b.dataset.tab);
+      });
+      if(b.dataset.tab==='atlas') state.checks.atlas=true;
+    };
+  });
+  $('btnTech').onclick=function(){ $('tech').classList.toggle('hidden'); };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-scale]'),function(b){
+    b.onclick=function(){
+      state.timeScale=parseFloat(b.dataset.scale);
+      state.startMs=Date.now()-state.t*1000/state.timeScale;
+      $('scaleLabel').textContent='швидкість: x'+state.timeScale;
+    };
+  });
+  $('btnSound').onclick=function(){
+    Sound.enabled=!Sound.enabled;
+    $('btnSound').textContent=Sound.enabled?'УВІМК.':'ВИМК.';
+  };
+  $('btnNewShift').onclick=function(){ newShift($('selScenario').value); };
+  document.addEventListener('click',function(){ if(Sound.enabled) Sound.init(); },{once:true});
+  newShift('random');
+  setInterval(tick,250);
+}
+
+if(typeof window!=='undefined') window.addEventListener('load',initUI);
+</script>
+</body>
+</html>
